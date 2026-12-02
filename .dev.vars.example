@@ -1,0 +1,7 @@
+# Copy to .dev.vars for `wrangler dev`. Wrangler does not upload this file.
+# Production uses `wrangler secret put` and has no default values.
+APP_PASSCODE=
+IMPORT_API_KEY=
+SESSION_SECRET=
+GARMIN_EMAIL=
+GARMIN_PASSWORD=

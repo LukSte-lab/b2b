@@ -15,6 +15,8 @@ npm run dev
 
 Open [http://127.0.0.1:43123](http://127.0.0.1:43123). The passcode is whatever you set as `APP_PASSCODE` in `.env.local`. Production refuses to start if `APP_PASSCODE`, `IMPORT_API_KEY`, or `SESSION_SECRET` is missing. None of those three has a production default, and the passcode and import key have no default in development either.
 
+`npm run dev` uses a SQLite file. The deployed app uses Cloudflare D1. [DEPLOY-CLOUDFLARE.md](DEPLOY-CLOUDFLARE.md) is the path from a fresh clone to `wrangler deploy`, including `wrangler dev` against local D1.
+
 The database is created on first request at `data/training.db` (SQLite, WAL). It is seeded with:
 
 - all 56 plan days
@@ -155,13 +157,17 @@ The committed plan is `fixtures/sheet-export.json` (his Google Sheet). A new dat
 
 ## Garmin sync
 
-Once an hour the Next.js process runs `scripts/garmin_fetch.py` (garminconnect) in the same container. It pulls activities since 22 November on the first run, then the last three days, plus sleep, HRV, readiness, resting heart rate, weight, and body fat for those dates.
+On Cloudflare, a Cron Trigger (`0 * * * *`) runs the scheduled handler. It refreshes a saved Garmin OAuth token with `fetch` and reads connectapi. The first login cannot run on Workers: Garmin's sign-in page blocks a normal Worker `fetch`. Run `scripts/garmin_login.py` on your machine (it uses garminconnect and curl_cffi) and store the printed token in D1. Each cron run syncs one day, so it stays inside the Workers Free limits of 50 subrequests and 50 D1 queries. After it catches up, even hours refresh today and odd hours refresh yesterday.
 
-Activities are stored under `garmin:<activity id>`. A row already imported from the sheet for the same day and sport is updated in place, not copied. A full match marks the plan day done. A gym-and-run day with only one of those, or a run well short of the planned distance, is marked partial. Swapped and skipped days are left alone. If Garmin asks for MFA, rate-limits the login, or rejects the password, More shows the error and the job waits for the next hour or for Sync now. Saved tokens live in `GARMIN_TOKEN_DIR`.
+On Fly, the container still runs `scripts/garmin_fetch.py` once an hour inside the process. That path can log in with the email and password, and it caches tokens on the volume.
+
+Both paths store activities under `garmin:<activity id>`. A row already imported from the sheet for the same day and sport is updated in place, not copied. A full match marks the plan day done. A gym-and-run day with only one of those, or a run well short of the planned distance, is marked partial. Swapped and skipped days are left alone. If Garmin asks for MFA, rate-limits the login, or rejects the token, More shows the error and the job waits for the next hour or for Sync now.
 
 ## Deploy
 
-SQLite on Vercel, Netlify, or any other serverless host forgets the file between requests. This app keeps SQLite and runs as a long-lived container with a disk. Fly.io in Dubai (`dxb`) is the setup below. A VPS with `docker compose` and a volume on `/data` is the same idea. You need a Fly account; this repo cannot create one for you.
+Cloudflare Workers and D1 are the primary host. The commands, from a fresh clone through `wrangler deploy`, are in [DEPLOY-CLOUDFLARE.md](DEPLOY-CLOUDFLARE.md). You run them on your machine after `wrangler login`. Nothing in this repo deploys for you.
+
+Fly.io remains a secondary option. The container file and `fly.toml` are still here. SQLite on the Fly volume is that host's database. You need a Fly account; this repo cannot create one for you.
 
 1. Install the CLI and sign in: <https://fly.io/docs/hands-on/install-flyctl/> then `fly auth login`.
 2. From this directory, create the app (the name in `fly.toml` is `b2b-plan`; change it if that name is taken):
@@ -188,7 +194,7 @@ fly secrets set \
   --app b2b-plan
 ```
 
-5. Deploy. The first boot creates `/data/training.db`, imports the sheet, and starts the hourly Garmin job. OAuth tokens are written to `/data/garmin` on the same volume, so later hours reuse the session.
+5. Deploy. The first boot creates `/data/training.db`, imports the sheet, and starts the hourly Garmin job inside the container. OAuth tokens are written to `/data/garmin` on the same volume, so later hours reuse the session. This is the Fly path. The Cloudflare path stores the token in D1 and uses a Cron Trigger instead of keeping a machine running.
 
 ```bash
 fly deploy

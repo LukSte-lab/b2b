@@ -42,7 +42,7 @@ async function handle(req: Request, parts: string[]) {
   if (parts[0] === "sync" && (req.method === "GET" || req.method === "POST")) {
     const { readSyncStatus } = await import("@/lib/garmin/sync");
     const { executeGarminSync } = await import("@/lib/garmin/job");
-    const db = boot();
+    const db = await boot();
     if (req.method === "POST") {
       try {
         await executeGarminSync();
@@ -50,10 +50,10 @@ async function handle(req: Request, parts: string[]) {
         /* The status row stores the message for More. */
       }
     }
-    return NextResponse.json(readSyncStatus(db));
+    return NextResponse.json(await readSyncStatus(db));
   }
   const payload = req.method === "GET" || req.method === "DELETE" ? null : await readPayload(req);
-  const result = dispatch(boot(), req.method, parts, payload, new URL(req.url));
+  const result = await dispatch(await boot(), req.method, parts, payload, new URL(req.url));
   return respond(result);
 }
 

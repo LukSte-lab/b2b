@@ -79,8 +79,8 @@ export default function MorePage() {
         </div>
         <p className="mt-2 text-sm text-muted-foreground">
           {sync?.configured
-            ? "Hourly sync is on. Tokens stay on the data disk."
-            : "Not configured. Set GARMIN_EMAIL and GARMIN_PASSWORD on the host."}
+            ? "Hourly sync is on. Tokens stay in D1 on Cloudflare, or on the data disk on Fly."
+            : "Not configured. Cloudflare needs a token from the login script. Fly needs GARMIN_EMAIL and GARMIN_PASSWORD."}
         </p>
         <dl className="mt-3 grid gap-1 text-sm">
           <div className="flex justify-between gap-3">

@@ -37,6 +37,12 @@ yarn-error.log*
 # local database and uploaded meal photos
 /data
 
+# Cloudflare
+.open-next
+.wrangler
+.dev.vars
+seed.sql
+
 # screenshot output
 /tmp-shots
 

@@ -215,10 +215,10 @@ function directBundle(body: Record<string, unknown>): ImportBundle | null {
   };
 }
 
-function todayPayload(db: DB, date: string) {
-  const plan = getPlanDay(db, date);
+async function todayPayload(db: DB, date: string) {
+  const plan = await getPlanDay(db, date);
   if (!plan) throw new RepoError("That date is outside the plan", 404);
-  const profile = getProfile(db);
+  const profile = await getProfile(db);
   const today = dubaiToday();
   return {
     today,
@@ -226,16 +226,16 @@ function todayPayload(db: DB, date: string) {
     countdownDays: daysBetween(date, profile.raceDate),
     profile,
     plan,
-    logged: foodTotals(db, date),
-    foods: listFood(db, date),
-    activities: listActivities(db, date, date),
-    daily: getDaily(db, date),
+    logged: await foodTotals(db, date),
+    foods: await listFood(db, date),
+    activities: await listActivities(db, date, date),
+    daily: await getDaily(db, date),
   };
 }
 
-function exportCsv(db: DB, dataset: string): DispatchResult {
+async function exportCsv(db: DB, dataset: string): Promise<DispatchResult> {
   if (dataset === "plan") {
-    const rows = listPlan(db).map((day) => [
+    const rows = (await listPlan(db)).map((day) => [
       day.date, day.week, day.weekday, day.sessionType, day.title, day.detail, day.km, day.targetHr,
       day.durationMin, day.startTime, day.kcal, day.carbsG, day.carbsMin, day.carbsMax, day.proteinG,
       day.fatG, day.dayType, day.fuelling, day.status, day.swapNote,
@@ -252,7 +252,7 @@ function exportCsv(db: DB, dataset: string): DispatchResult {
     };
   }
   if (dataset === "activities") {
-    const rows = listActivities(db).map((item) => [
+    const rows = (await listActivities(db)).map((item) => [
       item.date, item.kind, item.name, item.durationMin, item.distanceKm, item.paceSecPerKm, item.avgHr,
       item.maxHr, item.trainingEffectAerobic, item.trainingEffectAnaerobic, item.trainingLoad, item.notes, item.source, item.externalKey,
     ]);
@@ -268,7 +268,7 @@ function exportCsv(db: DB, dataset: string): DispatchResult {
     };
   }
   if (dataset === "daily") {
-    const rows = listDaily(db).map((item) => [
+    const rows = (await listDaily(db)).map((item) => [
       item.date, item.readiness, item.hrv, item.sleepHours, item.sleepScore, item.restingHr, item.acuteLoad,
       item.weightKg, item.bodyFatPct, item.adherence, item.coachNote,
     ]);
@@ -284,7 +284,7 @@ function exportCsv(db: DB, dataset: string): DispatchResult {
     };
   }
   if (dataset === "food") {
-    const rows = listFood(db).map((item) => [
+    const rows = (await listFood(db)).map((item) => [
       item.date, item.time, item.mealType, item.foods, item.portions, item.kcal, item.proteinG, item.carbsG, item.fatG, item.confidence, item.note,
     ]);
     return {
@@ -299,7 +299,7 @@ function exportCsv(db: DB, dataset: string): DispatchResult {
     };
   }
   if (dataset === "body") {
-    const rows = listBody(db).map((item) => [
+    const rows = (await listBody(db)).map((item) => [
       item.date, item.weightKg, item.bodyFatPct, item.waistCm, item.chestCm, item.hipsCm, item.armsCm, item.thighCm, item.restingHr, item.note,
     ]);
     return {
@@ -316,21 +316,21 @@ function exportCsv(db: DB, dataset: string): DispatchResult {
   throw new RepoError("dataset must be plan, activities, daily, food, or body");
 }
 
-export function dispatch(db: DB, method: string, parts: string[], payload: unknown, url: URL): DispatchResult {
+export async function dispatch(db: DB, method: string, parts: string[], payload: unknown, url: URL): Promise<DispatchResult> {
   try {
     const [root, id] = parts;
     if (method === "GET" && root === "health") return ok({ ok: true });
-    if (method === "GET" && root === "profile") return ok(getProfile(db));
-    if (method === "GET" && root === "benchmarks") return ok({ benchmarks: listBenchmarks(db) });
+    if (method === "GET" && root === "profile") return ok(await getProfile(db));
+    if (method === "GET" && root === "benchmarks") return ok({ benchmarks: await listBenchmarks(db) });
     if (method === "GET" && root === "today") {
       const requested = url.searchParams.get("date");
       const date = requested ? dateOf(requested) : dubaiToday();
-      return ok(todayPayload(db, date));
+      return ok(await todayPayload(db, date));
     }
     if (method === "GET" && root === "plan" && !id) {
-      const profile = getProfile(db);
+      const profile = await getProfile(db);
       const today = dubaiToday();
-      const days = listPlan(db);
+      const days = await listPlan(db);
       const weeks = [];
       const weekNumbers = [...new Set(days.map((day) => day.week))].sort((a, b) => a - b);
       for (const week of weekNumbers) {
@@ -347,45 +347,45 @@ export function dispatch(db: DB, method: string, parts: string[], payload: unkno
       });
     }
     if (method === "PATCH" && root === "plan" && id) {
-      return ok(updatePlanDay(db, dateOf(id, "date"), planPatch(asRecord(payload))));
+      return ok(await updatePlanDay(db, dateOf(id, "date"), planPatch(asRecord(payload))));
     }
     if (method === "POST" && root === "plan" && id === "swap") {
       const body = asRecord(payload);
-      return ok({ days: swapPlanDays(db, dateOf(body.a), dateOf(body.b)) });
+      return ok({ days: await swapPlanDays(db, dateOf(body.a), dateOf(body.b)) });
     }
     if (root === "activities" && !id && method === "GET") {
       return ok({
-        activities: listActivities(db, url.searchParams.get("from") || undefined, url.searchParams.get("to") || undefined),
+        activities: await listActivities(db, url.searchParams.get("from") || undefined, url.searchParams.get("to") || undefined),
       });
     }
     if (root === "activities" && !id && method === "POST") {
-      return ok(createActivity(db, activityInput(asRecord(payload), false)), 201);
+      return ok(await createActivity(db, activityInput(asRecord(payload), false)), 201);
     }
     if (root === "activities" && id && method === "PATCH") {
-      return ok(updateActivity(db, id, activityInput(asRecord(payload), true)));
+      return ok(await updateActivity(db, id, activityInput(asRecord(payload), true)));
     }
     if (root === "activities" && id && method === "DELETE") {
-      deleteActivity(db, id);
+      await deleteActivity(db, id);
       return ok({ ok: true });
     }
     if (root === "daily" && method === "GET") {
       const date = url.searchParams.get("date");
-      if (date) return ok(getDaily(db, dateOf(date)));
-      return ok({ daily: listDaily(db) });
+      if (date) return ok(await getDaily(db, dateOf(date)));
+      return ok({ daily: await listDaily(db) });
     }
     if (root === "daily" && id && (method === "PUT" || method === "PATCH")) {
-      return ok(mergeDaily(db, dateOf(id, "date"), dailyPatch(asRecord(payload))));
+      return ok(await mergeDaily(db, dateOf(id, "date"), dailyPatch(asRecord(payload))));
     }
     if (root === "food" && !id && method === "GET") {
       const date = url.searchParams.get("date");
       const day = date ? dateOf(date) : dubaiToday();
-      const plan = getPlanDay(db, day);
-      return ok({ date: day, foods: listFood(db, day), logged: foodTotals(db, day), plan });
+      const plan = await getPlanDay(db, day);
+      return ok({ date: day, foods: await listFood(db, day), logged: await foodTotals(db, day), plan });
     }
     if (root === "food" && !id && method === "POST") {
       const input = foodInput(asRecord(payload));
       if (!input.foods) throw new RepoError("foods is required");
-      return ok(createFood(db, input), 201);
+      return ok(await createFood(db, input), 201);
     }
     if (root === "food" && id && method === "PATCH") {
       const body = asRecord(payload);
@@ -403,62 +403,62 @@ export function dispatch(db: DB, method: string, parts: string[], payload: unkno
       if (body.note !== undefined) patch.note = optStr(body.note) ?? null;
       if (typeof body.photoBase64 === "string" || body.photoBase64 === null) patch.photoBase64 = body.photoBase64 as string | null;
       if (typeof body.photoMime === "string") patch.photoMime = body.photoMime;
-      return ok(updateFood(db, id, patch));
+      return ok(await updateFood(db, id, patch));
     }
     if (root === "food" && id && method === "DELETE") {
-      deleteFood(db, id);
+      await deleteFood(db, id);
       return ok({ ok: true });
     }
     if (root === "media" && id && method === "GET") {
-      const photo = getPhoto(db, id);
+      const photo = await getPhoto(db, id);
       if (!photo) return fail("Photo not found", 404);
       return { kind: "raw", status: 200, body: photo.bytes, contentType: photo.mime };
     }
-    if (root === "body" && !id && method === "GET") return ok({ measures: listBody(db), profile: getProfile(db) });
-    if (root === "body" && !id && method === "POST") return ok(createBody(db, bodyInput(asRecord(payload))), 201);
+    if (root === "body" && !id && method === "GET") return ok({ measures: await listBody(db), profile: await getProfile(db) });
+    if (root === "body" && !id && method === "POST") return ok(await createBody(db, bodyInput(asRecord(payload))), 201);
     if (root === "body" && id && method === "PATCH") {
       const body = asRecord(payload);
-      const currentDate = body.date ? dateOf(body.date) : getBodyDate(db, id);
-      return ok(updateBody(db, id, { ...bodyInput({ ...body, date: currentDate }), date: currentDate }));
+      const currentDate = body.date ? dateOf(body.date) : await getBodyDate(db, id);
+      return ok(await updateBody(db, id, { ...bodyInput({ ...body, date: currentDate }), date: currentDate }));
     }
     if (root === "body" && id && method === "DELETE") {
-      deleteBody(db, id);
+      await deleteBody(db, id);
       return ok({ ok: true });
     }
     if (root === "progress" && method === "GET") {
       const today = url.searchParams.get("today") || dubaiToday();
-      return ok(progressReport(db, dateOf(today)));
+      return ok(await progressReport(db, dateOf(today)));
     }
     if (root === "export" && method === "GET") {
       const dataset = url.searchParams.get("dataset") || "plan";
       const format = url.searchParams.get("format") || "csv";
       if (format === "json" || dataset === "all") {
         return ok({
-          profile: getProfile(db),
-          plan: listPlan(db),
-          activities: listActivities(db),
-          daily: listDaily(db),
-          food: listFood(db),
-          body: listBody(db),
-          benchmarks: listBenchmarks(db),
+          profile: await getProfile(db),
+          plan: await listPlan(db),
+          activities: await listActivities(db),
+          daily: await listDaily(db),
+          food: await listFood(db),
+          body: await listBody(db),
+          benchmarks: await listBenchmarks(db),
         });
       }
-      return exportCsv(db, dataset);
+      return await exportCsv(db, dataset);
     }
     if (root === "import" && method === "POST") {
       const body = payload;
       if (isSheetExport(body)) {
         const bundle = bundleFromSheetExport(body);
         if (!bundle) throw new RepoError("Could not read that sheet export");
-        return ok(applyImport(db, bundle));
+        return ok(await applyImport(db, bundle));
       }
       const record = asRecord(body);
       if (typeof record.csv === "string" && typeof record.dataset === "string") {
-        return ok(applyImport(db, csvDataset(record.dataset, record.csv)));
+        return ok(await applyImport(db, csvDataset(record.dataset, record.csv)));
       }
       const direct = directBundle(record);
       if (!direct) throw new RepoError("Import JSON needs activities, daily, food, body, plan, or a sheet export");
-      return ok(applyImport(db, direct));
+      return ok(await applyImport(db, direct));
     }
     return fail("Not found", 404);
   } catch (error) {
@@ -469,8 +469,8 @@ export function dispatch(db: DB, method: string, parts: string[], payload: unkno
   }
 }
 
-function getBodyDate(db: DB, id: string): string {
-  const found = listBody(db).find((row) => row.id === id);
+async function getBodyDate(db: DB, id: string): Promise<string> {
+  const found = (await listBody(db)).find((row) => row.id === id);
   if (!found) throw new RepoError("Measure not found", 404);
   return found.date;
 }

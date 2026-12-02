@@ -1,7 +1,7 @@
-import fs from "fs";
 import path from "path";
-import Database from "better-sqlite3";
 import { ATHLETE } from "./athlete";
+import { onWorkers } from "./runtime";
+import { fromD1, type D1Like, type Sql } from "./sql";
 import { benchmarkSeed } from "./benchmarks";
 import { buildPlan } from "./plan";
 import type {
@@ -19,7 +19,19 @@ import type {
   SessionType,
 } from "./types";
 
-export type DB = Database.Database;
+export type DB = Sql;
+
+/** Synchronous better-sqlite3 surface used only while opening a Node database. */
+export interface RawDb {
+  prepare(sql: string): {
+    get(...args: unknown[]): unknown;
+    all(...args: unknown[]): unknown[];
+    run(...args: unknown[]): { changes: number };
+  };
+  exec(sql: string): void;
+  pragma(source: string): unknown;
+  transaction<T>(fn: () => T): () => T;
+}
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS profile (
@@ -357,7 +369,7 @@ export function benchmarkFromRow(row: {
   };
 }
 
-function migrate(db: DB) {
+function migrate(db: RawDb) {
   const columns = db.prepare("PRAGMA table_info(activities)").all() as { name: string }[];
   if (!columns.some((column) => column.name === "calories")) {
     db.exec("ALTER TABLE activities ADD COLUMN calories REAL");
@@ -370,11 +382,22 @@ function migrate(db: DB) {
       last_error TEXT,
       summary TEXT,
       running INTEGER NOT NULL DEFAULT 0
-    )
+    );
+    CREATE TABLE IF NOT EXISTS garmin_tokens (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      json TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
   `);
 }
 
-function seed(db: DB) {
+export function initRaw(db: RawDb) {
+  db.exec(SCHEMA);
+  migrate(db);
+  seed(db);
+}
+
+function seed(db: RawDb) {
   const count = db.prepare("SELECT COUNT(*) AS n FROM plan_days").get() as { n: number };
   if (count.n > 0) return;
   const insertPlan = db.prepare(`
@@ -415,20 +438,28 @@ export function databasePath(): string {
   return process.env.DATABASE_PATH || path.join(process.cwd(), "data", "training.db");
 }
 
-export function openDatabase(file: string): DB {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const db = new Database(file);
-  db.pragma("journal_mode = WAL");
-  db.pragma("foreign_keys = ON");
-  db.exec(SCHEMA);
-  migrate(db);
-  seed(db);
-  return db;
+export async function openDatabase(file: string): Promise<DB> {
+  const { openSqlite } = await import("./sql-node");
+  return openSqlite(file);
 }
 
-let singleton: DB | null = null;
+let singleton: Promise<DB> | null = null;
 
-export function getDb(): DB {
-  if (!singleton) singleton = openDatabase(databasePath());
+export function getDb(): Promise<DB> {
+  if (onWorkers()) return openWorkerDb();
+  if (!singleton) {
+    singleton = openDatabase(databasePath()).catch((error) => {
+      singleton = null;
+      throw error;
+    });
+  }
   return singleton;
+}
+
+async function openWorkerDb(): Promise<DB> {
+  const { getCloudflareContext } = await import("@opennextjs/cloudflare");
+  const { env } = await getCloudflareContext({ async: true });
+  const binding = (env as { DB?: D1Like }).DB;
+  if (!binding) throw new Error("D1 binding DB is missing. Set it in wrangler.jsonc.");
+  return fromD1(binding);
 }

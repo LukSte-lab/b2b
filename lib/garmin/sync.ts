@@ -37,7 +37,7 @@ function sheetMatch(rows: Activity[], kind: ActivityKind, distanceKm: number | n
   )[0];
 }
 
-export function applyGarminPull(db: DB, pull: GarminPull): SyncResult {
+export async function applyGarminPull(db: DB, pull: GarminPull): Promise<SyncResult> {
   const result: SyncResult = { activities: 0, matchedSheet: 0, wellness: 0, markedDone: 0, markedPartial: 0 };
   const touched = new Set<string>();
 
@@ -61,17 +61,17 @@ export function applyGarminPull(db: DB, pull: GarminPull): SyncResult {
       source: "garmin",
       externalKey: `garmin:${activity.id}`,
     };
-    const existingKey = listActivities(db, activity.date, activity.date).find((row) => row.externalKey === input.externalKey);
+    const existingKey = (await listActivities(db, activity.date, activity.date)).find((row) => row.externalKey === input.externalKey);
     if (existingKey) {
-      updateActivity(db, existingKey.id, input);
+      await updateActivity(db, existingKey.id, input);
     } else {
-      const sameDay = listActivities(db, activity.date, activity.date);
+      const sameDay = await listActivities(db, activity.date, activity.date);
       const sheet = sheetMatch(sameDay, kind, distanceKm);
       if (sheet) {
-        updateActivity(db, sheet.id, input);
+        await updateActivity(db, sheet.id, input);
         result.matchedSheet += 1;
       } else {
-        createActivity(db, input);
+        await createActivity(db, input);
       }
     }
     result.activities += 1;
@@ -87,29 +87,29 @@ export function applyGarminPull(db: DB, pull: GarminPull): SyncResult {
     if (day.restingHr != null) patch.restingHr = day.restingHr;
     if (day.weightKg != null) patch.weightKg = day.weightKg;
     if (day.bodyFatPct != null) patch.bodyFatPct = day.bodyFatPct;
-    if (Object.keys(patch).length) mergeDaily(db, day.date, patch);
+    if (Object.keys(patch).length) await mergeDaily(db, day.date, patch);
     result.wellness += 1;
     touched.add(day.date);
   }
 
-  const plan = listPlan(db);
+  const plan = await listPlan(db);
   for (const date of touched) {
     const planned = plan.find((day) => day.date === date);
     if (!planned) continue;
-    const verdict = judgePlanStatus(planned, listActivities(db, date, date));
+    const verdict = judgePlanStatus(planned, await listActivities(db, date, date));
     if (verdict === "done") {
-      updatePlanDay(db, date, { status: "done" });
+      await updatePlanDay(db, date, { status: "done" });
       result.markedDone += 1;
     } else if (verdict === "partial") {
-      updatePlanDay(db, date, { status: "partial" });
+      await updatePlanDay(db, date, { status: "partial" });
       result.markedPartial += 1;
     }
   }
   return result;
 }
 
-export function readSyncStatus(db: DB) {
-  const row = db.prepare("SELECT * FROM sync_status WHERE id = 1").get() as
+export async function readSyncStatus(db: DB) {
+  const row = await db.prepare("SELECT * FROM sync_status WHERE id = 1").get() as
     | {
         last_attempt_at: string | null;
         last_success_at: string | null;
@@ -118,8 +118,9 @@ export function readSyncStatus(db: DB) {
         running: number;
       }
     | undefined;
+  const token = (await db.prepare("SELECT id FROM garmin_tokens WHERE id = 1").get()) as { id: number } | undefined;
   return {
-    configured: Boolean(process.env.GARMIN_EMAIL && process.env.GARMIN_PASSWORD),
+    configured: Boolean(token) || Boolean(process.env.GARMIN_EMAIL && process.env.GARMIN_PASSWORD),
     lastAttemptAt: row?.last_attempt_at ?? null,
     lastSuccessAt: row?.last_success_at ?? null,
     lastError: row?.last_error ?? null,
@@ -128,13 +129,13 @@ export function readSyncStatus(db: DB) {
   };
 }
 
-export function writeSyncStatus(
+export async function writeSyncStatus(
   db: DB,
   patch: { attempt?: boolean; success?: boolean; error?: string | null; summary?: string | null; running?: boolean },
 ) {
-  const current = readSyncStatus(db);
+  const current = await readSyncStatus(db);
   const now = new Date().toISOString();
-  db.prepare(`
+  await db.prepare(`
     INSERT INTO sync_status (id, last_attempt_at, last_success_at, last_error, summary, running)
     VALUES (1, @lastAttemptAt, @lastSuccessAt, @lastError, @summary, @running)
     ON CONFLICT(id) DO UPDATE SET
@@ -153,8 +154,8 @@ export function writeSyncStatus(
 }
 
 export async function runGarminSync(db: DB, client: GarminClient, today = dubaiToday()): Promise<SyncResult> {
-  const status = readSyncStatus(db);
+  const status = await readSyncStatus(db);
   const window = syncWindow(today, status.lastSuccessAt);
   const pull = await client.pull(window.since, window.wellnessDates);
-  return applyGarminPull(db, pull);
+  return await applyGarminPull(db, pull);
 }

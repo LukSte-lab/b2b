@@ -10,7 +10,7 @@ import type { FoodLog, PlanDay } from "../lib/types";
 
 const dirs: string[] = [];
 
-function tempDb() {
+async function tempDb() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "b2b-food-"));
   dirs.push(dir);
   return openDatabase(path.join(dir, "training.db"));
@@ -45,15 +45,15 @@ function day(partial: Partial<PlanDay> & Pick<PlanDay, "date" | "week">): PlanDa
   };
 }
 
-describe("plate comparison", () => {
-  it("treats fat as the calories left after carbs and protein, and allows 10%", () => {
+describe("plate comparison", async () => {
+  it("treats fat as the calories left after carbs and protein, and allows 10%", async () => {
     expect(withinTenPercent(2200, 2300)).toBe(true);
     expect(withinTenPercent(2000, 2300)).toBe(false);
     expect(plateOnTarget({ kcal: 2200, proteinG: 153, carbsG: 240, fatG: 72 }, { kcal: 2300, proteinG: 160, carbsG: 240, fatG: 78 })).toBe(true);
     expect(plateOnTarget({ kcal: 400, proteinG: 20, carbsG: 40, fatG: 12 }, { kcal: 2050, proteinG: 160, carbsG: 190, fatG: 72 })).toBe(false);
   });
 
-  it("counts a week only through today", () => {
+  it("counts a week only through today", async () => {
     const plan = [
       day({ date: "2026-11-30", week: 1 }),
       day({ date: "2026-12-01", week: 1, kcal: 2050, proteinG: 160, carbsG: 190, fatG: 72, dayType: "rest", sessionType: "rest" }),
@@ -71,8 +71,8 @@ describe("plate comparison", () => {
   });
 });
 
-describe("food log import", () => {
-  it("upserts a Food Log row by date, time, and meal", () => {
+describe("food log import", async () => {
+  it("upserts a Food Log row by date, time, and meal", async () => {
     const csv = [
       "Date,Time,Meal,Foods & portions,kcal,Protein,Carbs,Fat,Confidence,Note",
       "\"Wed, 2 Dec 2026\",7:10,Breakfast,\"Eggs, 2; rice 150 g\",520,28,62,16,high,Example",
@@ -83,9 +83,9 @@ describe("food log import", () => {
     expect(bundle.food[0].externalKey).toBe(bundle.food[1].externalKey);
     expect(bundle.food[0].mealType).toBe("breakfast");
     expect(bundle.food[0].time).toBe("07:10");
-    const db = tempDb();
-    applyImport(db, bundle);
-    const rows = listFood(db, "2026-12-02");
+    const db = await tempDb();
+    await applyImport(db, bundle);
+    const rows = await listFood(db, "2026-12-02");
     expect(rows).toHaveLength(1);
     expect(rows[0].kcal).toBe(560);
     expect(rows[0].foods).toContain("180 g");

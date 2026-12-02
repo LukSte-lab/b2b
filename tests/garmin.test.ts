@@ -12,7 +12,7 @@ import { createActivity, getPlanDay, listActivities, listBody, listDaily } from 
 
 const dirs: string[] = [];
 
-function tempDb() {
+async function tempDb() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "b2b-garmin-"));
   dirs.push(dir);
   return openDatabase(path.join(dir, "training.db"));
@@ -22,8 +22,8 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-describe("garmin mapping", () => {
-  it("maps sports and pace", () => {
+describe("garmin mapping", async () => {
+  it("maps sports and pace", async () => {
     expect(kindFromTypeKey("treadmill_running")).toBe("run");
     expect(kindFromTypeKey("road_biking")).toBe("ride");
     expect(kindFromTypeKey("strength_training")).toBe("gym");
@@ -32,7 +32,7 @@ describe("garmin mapping", () => {
     expect(paceFromSpeed(8, "ride")).toBeNull();
   });
 
-  it("asks wellness only for recent days after the first success", () => {
+  it("asks wellness only for recent days after the first success", async () => {
     const first = syncWindow("2026-12-02", null);
     expect(first.since).toBe("2026-11-22");
     expect(first.wellnessDates[0]).toBe("2026-11-22");
@@ -42,9 +42,9 @@ describe("garmin mapping", () => {
     expect(later.wellnessDates).toEqual(["2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20"]);
   });
 
-  it("updates the sheet row instead of inserting a second activity", () => {
-    const db = tempDb();
-    createActivity(db, {
+  it("updates the sheet row instead of inserting a second activity", async () => {
+    const db = await tempDb();
+    await createActivity(db, {
       date: "2026-11-22",
       kind: "run",
       name: "Best effort run (day after a 30 km ride)",
@@ -53,7 +53,7 @@ describe("garmin mapping", () => {
       source: "import",
       externalKey: "sheet:activity:2026-11-22",
     });
-    const result = applyGarminPull(db, {
+    const result = await applyGarminPull(db, {
       activities: [
         {
           id: "9001",
@@ -73,14 +73,14 @@ describe("garmin mapping", () => {
       ],
       wellness: [],
     });
-    const rows = listActivities(db, "2026-11-22", "2026-11-22");
+    const rows = await listActivities(db, "2026-11-22", "2026-11-22");
     expect(rows).toHaveLength(1);
     expect(rows[0].externalKey).toBe("garmin:9001");
     expect(rows[0].avgHr).toBe(158);
     expect(rows[0].calories).toBe(812);
     expect(rows[0].name).toBe("Dubai Running");
     expect(result.matchedSheet).toBe(1);
-    const again = applyGarminPull(db, {
+    const again = await applyGarminPull(db, {
       activities: [
         {
           id: "9001",
@@ -100,15 +100,15 @@ describe("garmin mapping", () => {
       ],
       wellness: [],
     });
-    expect(listActivities(db, "2026-11-22", "2026-11-22")).toHaveLength(1);
+    expect(await listActivities(db, "2026-11-22", "2026-11-22")).toHaveLength(1);
     expect(again.matchedSheet).toBe(0);
-    expect(listActivities(db, "2026-11-22", "2026-11-22")[0].distanceKm).toBe(10.42);
+    expect((await listActivities(db, "2026-11-22", "2026-11-22"))[0].distanceKm).toBe(10.42);
   });
 
-  it("marks a gym-plus-run day partial, then done, and leaves a swapped rest day", () => {
-    const db = tempDb();
-    applyBundledSheet(db);
-    const gymOnly = applyGarminPull(db, {
+  it("marks a gym-plus-run day partial, then done, and leaves a swapped rest day", async () => {
+    const db = await tempDb();
+    await applyBundledSheet(db);
+    const gymOnly = await applyGarminPull(db, {
       activities: [
         {
           id: "1",
@@ -139,12 +139,12 @@ describe("garmin mapping", () => {
         },
       ],
     });
-    expect(getPlanDay(db, "2026-12-02")?.status).toBe("partial");
+    expect((await getPlanDay(db, "2026-12-02"))?.status).toBe("partial");
     expect(gymOnly.markedPartial).toBe(1);
-    expect(listDaily(db).find((row) => row.date === "2026-12-02")?.hrv).toBe(36);
-    expect(listBody(db).filter((row) => row.date === "2026-12-02")).toHaveLength(1);
+    expect((await listDaily(db)).find((row) => row.date === "2026-12-02")?.hrv).toBe(36);
+    expect((await listBody(db)).filter((row) => row.date === "2026-12-02")).toHaveLength(1);
 
-    applyGarminPull(db, {
+    await applyGarminPull(db, {
       activities: [
         {
           id: "2",
@@ -175,12 +175,12 @@ describe("garmin mapping", () => {
         },
       ],
     });
-    expect(getPlanDay(db, "2026-12-02")?.status).toBe("done");
-    expect(listActivities(db, "2026-12-02", "2026-12-02")).toHaveLength(2);
-    expect(listBody(db).filter((row) => row.date === "2026-12-02")).toHaveLength(1);
-    expect(listBody(db).find((row) => row.date === "2026-12-02")?.weightKg).toBe(92.7);
+    expect((await getPlanDay(db, "2026-12-02"))?.status).toBe("done");
+    expect(await listActivities(db, "2026-12-02", "2026-12-02")).toHaveLength(2);
+    expect((await listBody(db)).filter((row) => row.date === "2026-12-02")).toHaveLength(1);
+    expect((await listBody(db)).find((row) => row.date === "2026-12-02")?.weightKg).toBe(92.7);
 
-    applyGarminPull(db, {
+    await applyGarminPull(db, {
       activities: [
         {
           id: "3",
@@ -200,13 +200,13 @@ describe("garmin mapping", () => {
       ],
       wellness: [],
     });
-    expect(getPlanDay(db, "2026-12-01")?.status).toBe("swapped");
+    expect((await getPlanDay(db, "2026-12-01"))?.status).toBe("swapped");
   });
 
-  it("does not call a short run a finished long run", () => {
-    const db = tempDb();
-    applyBundledSheet(db);
-    const day = getPlanDay(db, "2026-12-06");
+  it("does not call a short run a finished long run", async () => {
+    const db = await tempDb();
+    await applyBundledSheet(db);
+    const day = await getPlanDay(db, "2026-12-06");
     expect(day?.km).toBe(10);
     const verdict = judgePlanStatus(day!, [
       {
@@ -234,8 +234,8 @@ describe("garmin mapping", () => {
   });
 });
 
-describe("garmin fetch script", () => {
-  it("refuses to run without credentials and does not print them", () => {
+describe("garmin fetch script", async () => {
+  it("refuses to run without credentials and does not print them", async () => {
     const result = spawnSync(
       "python3",
       ["scripts/garmin_fetch.py", "--since", "2026-11-22", "--until", "2026-12-02"],

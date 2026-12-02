@@ -1,3 +1,4 @@
+# Secondary host. Cloudflare Workers + D1 is the primary deploy. See DEPLOY-CLOUDFLARE.md.
 # Persistent host for one person. SQLite lives on the volume, not in the image.
 # Create the volume before the first deploy: fly volume create b2b_data --size 1 --region dxb
 app = "b2b-plan"
