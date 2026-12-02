@@ -57,7 +57,17 @@ def main() -> None:
             "Garmin asked for a verification code. Approve it at https://sso.garmin.com, then run this again.",
         )
 
-    sys.stdout.write(client.dumps())
+    # garminconnect 0.3.21 stores tokens on the inner client (client.dumps is gone).
+    inner = getattr(client, "client", None)
+    if inner is None or not hasattr(inner, "dumps"):
+        fail("config", "garminconnect client has no dumps(); cannot export tokens.")
+    data = json.loads(inner.dumps())
+    name = getattr(client, "display_name", None)
+    if name:
+        data["display_name"] = name
+    if not data.get("di_token") or not data.get("di_refresh_token") or not data.get("di_client_id"):
+        fail("config", "Login finished but token fields were missing.")
+    sys.stdout.write(json.dumps(data))
     sys.stdout.write("\n")
 
 
