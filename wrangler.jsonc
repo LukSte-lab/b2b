@@ -13,7 +13,7 @@
       "binding": "DB",
       "database_name": "b2b-plan",
       // Replace this after `npx wrangler d1 create b2b-plan`.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "444fbe70-a263-4ec8-ac1b-00e38bf72052",
       "migrations_dir": "migrations"
     }
   ]
