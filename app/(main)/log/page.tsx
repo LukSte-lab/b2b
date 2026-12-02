@@ -218,6 +218,7 @@ function LogInner() {
               {activity.paceSecPerKm ? ` · ${formatPace(activity.paceSecPerKm)}/km` : ""}
               {activity.avgHr ? ` · ${activity.avgHr} bpm` : ""}
               {activity.trainingLoad != null ? ` · load ${activity.trainingLoad}` : ""}
+              {activity.calories != null ? ` · ${Math.round(activity.calories)} kcal` : ""}
               {activity.trainingEffectAerobic != null ? ` · TE ${activity.trainingEffectAerobic}` : ""}
             </p>
             {activity.notes ? <p className="mt-1 text-sm">{activity.notes}</p> : null}

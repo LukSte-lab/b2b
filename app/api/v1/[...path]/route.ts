@@ -39,6 +39,19 @@ async function handle(req: Request, parts: string[]) {
   if (!authorize(req).ok) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  if (parts[0] === "sync" && (req.method === "GET" || req.method === "POST")) {
+    const { readSyncStatus } = await import("@/lib/garmin/sync");
+    const { executeGarminSync } = await import("@/lib/garmin/job");
+    const db = boot();
+    if (req.method === "POST") {
+      try {
+        await executeGarminSync();
+      } catch {
+        /* The status row stores the message for More. */
+      }
+    }
+    return NextResponse.json(readSyncStatus(db));
+  }
   const payload = req.method === "GET" || req.method === "DELETE" ? null : await readPayload(req);
   const result = dispatch(boot(), req.method, parts, payload, new URL(req.url));
   return respond(result);

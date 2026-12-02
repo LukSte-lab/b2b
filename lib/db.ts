@@ -62,6 +62,7 @@ CREATE TABLE IF NOT EXISTS activities (
   te_aerobic REAL,
   te_anaerobic REAL,
   training_load REAL,
+  calories REAL,
   notes TEXT,
   source TEXT NOT NULL,
   external_key TEXT,
@@ -203,6 +204,7 @@ type ActivityRow = {
   te_aerobic: number | null;
   te_anaerobic: number | null;
   training_load: number | null;
+  calories: number | null;
   notes: string | null;
   source: string;
   external_key: string | null;
@@ -224,6 +226,7 @@ export function activityFromRow(row: ActivityRow): Activity {
     trainingEffectAerobic: row.te_aerobic,
     trainingEffectAnaerobic: row.te_anaerobic,
     trainingLoad: row.training_load,
+    calories: row.calories ?? null,
     notes: row.notes,
     source: row.source,
     externalKey: row.external_key,
@@ -354,6 +357,23 @@ export function benchmarkFromRow(row: {
   };
 }
 
+function migrate(db: DB) {
+  const columns = db.prepare("PRAGMA table_info(activities)").all() as { name: string }[];
+  if (!columns.some((column) => column.name === "calories")) {
+    db.exec("ALTER TABLE activities ADD COLUMN calories REAL");
+  }
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS sync_status (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      last_attempt_at TEXT,
+      last_success_at TEXT,
+      last_error TEXT,
+      summary TEXT,
+      running INTEGER NOT NULL DEFAULT 0
+    )
+  `);
+}
+
 function seed(db: DB) {
   const count = db.prepare("SELECT COUNT(*) AS n FROM plan_days").get() as { n: number };
   if (count.n > 0) return;
@@ -401,6 +421,7 @@ export function openDatabase(file: string): DB {
   db.pragma("journal_mode = WAL");
   db.pragma("foreign_keys = ON");
   db.exec(SCHEMA);
+  migrate(db);
   seed(db);
   return db;
 }

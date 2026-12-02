@@ -76,6 +76,7 @@ describe("plan", () => {
       trainingEffectAerobic: 3,
       trainingEffectAnaerobic: 0,
       trainingLoad: 40,
+      calories: null,
       notes: null,
       source: "manual",
       externalKey: null,

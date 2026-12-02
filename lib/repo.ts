@@ -192,6 +192,7 @@ export type ActivityInput = {
   trainingEffectAerobic?: number | null;
   trainingEffectAnaerobic?: number | null;
   trainingLoad?: number | null;
+  calories?: number | null;
   notes?: string | null;
   source?: string;
   externalKey?: string | null;
@@ -211,6 +212,7 @@ function activityParams(id: string, input: ActivityInput, createdAt: string, upd
     teAerobic: input.trainingEffectAerobic ?? null,
     teAnaerobic: input.trainingEffectAnaerobic ?? null,
     trainingLoad: input.trainingLoad ?? null,
+    calories: input.calories ?? null,
     notes: input.notes ?? null,
     source: input.source ?? "manual",
     externalKey: input.externalKey ?? null,
@@ -222,10 +224,10 @@ function activityParams(id: string, input: ActivityInput, createdAt: string, upd
 const INSERT_ACTIVITY = `
   INSERT INTO activities (
     id, date, kind, name, duration_min, distance_km, pace_sec_per_km, avg_hr, max_hr,
-    te_aerobic, te_anaerobic, training_load, notes, source, external_key, created_at, updated_at
+    te_aerobic, te_anaerobic, training_load, calories, notes, source, external_key, created_at, updated_at
   ) VALUES (
     @id, @date, @kind, @name, @durationMin, @distanceKm, @paceSecPerKm, @avgHr, @maxHr,
-    @teAerobic, @teAnaerobic, @trainingLoad, @notes, @source, @externalKey, @createdAt, @updatedAt
+    @teAerobic, @teAnaerobic, @trainingLoad, @calories, @notes, @source, @externalKey, @createdAt, @updatedAt
   )
 `;
 
@@ -275,6 +277,7 @@ export function updateActivity(db: DB, id: string, patch: Partial<ActivityInput>
     trainingEffectAnaerobic:
       patch.trainingEffectAnaerobic !== undefined ? patch.trainingEffectAnaerobic : current.trainingEffectAnaerobic,
     trainingLoad: patch.trainingLoad !== undefined ? patch.trainingLoad : current.trainingLoad,
+    calories: patch.calories !== undefined ? patch.calories : current.calories,
     notes: patch.notes !== undefined ? patch.notes : current.notes,
     source: patch.source ?? current.source,
     externalKey: patch.externalKey !== undefined ? patch.externalKey : current.externalKey,
@@ -284,7 +287,7 @@ export function updateActivity(db: DB, id: string, patch: Partial<ActivityInput>
       date = @date, kind = @kind, name = @name, duration_min = @durationMin,
       distance_km = @distanceKm, pace_sec_per_km = @paceSecPerKm, avg_hr = @avgHr, max_hr = @maxHr,
       te_aerobic = @teAerobic, te_anaerobic = @teAnaerobic, training_load = @trainingLoad,
-      notes = @notes, source = @source, external_key = @externalKey, updated_at = @updatedAt
+      calories = @calories, notes = @notes, source = @source, external_key = @externalKey, updated_at = @updatedAt
     WHERE id = @id
   `).run(activityParams(id, next, current.createdAt, nowIso()));
   return getActivity(db, id)!;

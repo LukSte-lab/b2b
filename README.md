@@ -153,6 +153,12 @@ Fat fills whatever calories the carb and protein targets leave. Fuel on the run 
 
 The committed plan is `fixtures/sheet-export.json` (his Google Sheet). A new database imports it once: the edited eight weeks, plus 22–29 November as history. Long runs in that sheet are 10, 12, 10, 14, 16, 18, 12, then the race.
 
+## Garmin sync
+
+Once an hour the Next.js process runs `scripts/garmin_fetch.py` (garminconnect) in the same container. It pulls activities since 22 November on the first run, then the last three days, plus sleep, HRV, readiness, resting heart rate, weight, and body fat for those dates.
+
+Activities are stored under `garmin:<activity id>`. A row already imported from the sheet for the same day and sport is updated in place, not copied. A full match marks the plan day done. A gym-and-run day with only one of those, or a run well short of the planned distance, is marked partial. Swapped and skipped days are left alone. If Garmin asks for MFA, rate-limits the login, or rejects the password, More shows the error and the job waits for the next hour or for Sync now. Saved tokens live in `GARMIN_TOKEN_DIR`.
+
 ## Deploy
 
 SQLite on Vercel, Netlify, or any other serverless host forgets the file between requests. This app keeps SQLite and runs as a long-lived container with a disk. Fly.io in Dubai (`dxb`) is the setup below. A VPS with `docker compose` and a volume on `/data` is the same idea. You need a Fly account; this repo cannot create one for you.
@@ -170,25 +176,27 @@ fly apps create b2b-plan
 fly volume create b2b_data --size 1 --region dxb --app b2b-plan
 ```
 
-4. Set the three secrets. Use your own values. They are not in the image and not in git:
+4. Set the secrets. Use your own values. They are not in the image and not in git. The two Garmin values are what the hourly sync logs in with. Leave them unset and the app still runs; More will say Garmin is not configured.
 
 ```bash
 fly secrets set \
   APP_PASSCODE="…" \
   IMPORT_API_KEY="…" \
   SESSION_SECRET="…" \
+  GARMIN_EMAIL="…" \
+  GARMIN_PASSWORD="…" \
   --app b2b-plan
 ```
 
-5. Deploy. The first boot creates `/data/training.db` and imports the sheet.
+5. Deploy. The first boot creates `/data/training.db`, imports the sheet, and starts the hourly Garmin job. OAuth tokens are written to `/data/garmin` on the same volume, so later hours reuse the session.
 
 ```bash
 fly deploy
 ```
 
-6. Open the URL Fly prints, `https://b2b-plan.fly.dev` unless you renamed the app. Sign in with `APP_PASSCODE`.
+6. Open the URL Fly prints, `https://b2b-plan.fly.dev` unless you renamed the app. Sign in with `APP_PASSCODE`. More shows the last sync time, the last error, and **Sync now**.
 
-`fly.toml` stops the machine when idle and starts it on the next request, so the disk stays and the bill stays small. The first open after an idle period takes a few seconds. To keep it warm: `fly scale count 1 --app b2b-plan` and set `min_machines_running = 1` in `fly.toml`.
+The machine stays running (`min_machines_running = 1`) so the hourly job is inside the container and does not depend on an outside cron. That means a small always-on Fly bill. If Garmin asks for a verification code or blocks the login, the job records that on More and waits; it does not retry in a loop. Approve the login at [sso.garmin.com](https://sso.garmin.com), then press Sync now.
 
 Local Docker is the same container, still only on your machine until you publish it:
 

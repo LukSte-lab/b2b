@@ -19,7 +19,7 @@ export type SessionType = (typeof SESSION_TYPES)[number];
 export const DAY_TYPES = ["rest", "train", "ride", "long", "load"] as const;
 export type DayType = (typeof DAY_TYPES)[number];
 
-export const PLAN_STATUSES = ["planned", "done", "swapped", "skipped"] as const;
+export const PLAN_STATUSES = ["planned", "done", "partial", "swapped", "skipped"] as const;
 export type PlanStatus = (typeof PLAN_STATUSES)[number];
 
 export const ACTIVITY_KINDS = ["run", "gym", "ride", "hike", "other"] as const;
@@ -76,6 +76,7 @@ export type Activity = {
   trainingEffectAerobic: number | null;
   trainingEffectAnaerobic: number | null;
   trainingLoad: number | null;
+  calories: number | null;
   notes: string | null;
   source: string;
   externalKey: string | null;

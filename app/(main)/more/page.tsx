@@ -13,13 +13,36 @@ export default function MorePage() {
   const [rows, setRows] = useState<Benchmark[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [theme, setTheme] = useState("light");
+  const [sync, setSync] = useState<{
+    configured: boolean;
+    lastAttemptAt: string | null;
+    lastSuccessAt: string | null;
+    lastError: string | null;
+    summary: string | null;
+    running: boolean;
+  } | null>(null);
+  const [syncing, setSyncing] = useState(false);
 
   useEffect(() => {
     setTheme(document.documentElement.classList.contains("dark") ? "dark" : "light");
     api<{ benchmarks: Benchmark[] }>("/api/v1/benchmarks")
       .then((payload) => setRows(payload.benchmarks))
       .catch((err: Error) => setError(err.message));
+    api<NonNullable<typeof sync>>("/api/v1/sync")
+      .then(setSync)
+      .catch(() => setSync(null));
   }, []);
+
+  async function syncNow() {
+    setSyncing(true);
+    try {
+      setSync(await api("/api/v1/sync", { method: "POST" }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Sync failed");
+    } finally {
+      setSyncing(false);
+    }
+  }
 
   function toggleTheme() {
     const next = theme === "dark" ? "light" : "dark";
@@ -47,7 +70,32 @@ export default function MorePage() {
         <p className="text-sm text-muted-foreground">Slobodan Eric</p>
         <h1 className="font-heading text-4xl leading-none">More</h1>
       </header>
-      <div className="grid grid-cols-2 gap-2">
+      <section className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="font-heading text-xl">Garmin</h2>
+          <Button onClick={syncNow} disabled={syncing || sync?.running}>
+            {syncing || sync?.running ? "Syncing" : "Sync now"}
+          </Button>
+        </div>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {sync?.configured
+            ? "Hourly sync is on. Tokens stay on the data disk."
+            : "Not configured. Set GARMIN_EMAIL and GARMIN_PASSWORD on the host."}
+        </p>
+        <dl className="mt-3 grid gap-1 text-sm">
+          <div className="flex justify-between gap-3">
+            <dt className="text-muted-foreground">Last success</dt>
+            <dd>{sync?.lastSuccessAt ? new Date(sync.lastSuccessAt).toLocaleString("en-GB", { timeZone: "Asia/Dubai" }) : "Never"}</dd>
+          </div>
+          <div className="flex justify-between gap-3">
+            <dt className="text-muted-foreground">Last attempt</dt>
+            <dd>{sync?.lastAttemptAt ? new Date(sync.lastAttemptAt).toLocaleString("en-GB", { timeZone: "Asia/Dubai" }) : "Never"}</dd>
+          </div>
+        </dl>
+        {sync?.summary ? <p className="mt-2 text-sm">{sync.summary}</p> : null}
+        {sync?.lastError ? <p className="mt-2 text-sm text-destructive">{sync.lastError}</p> : null}
+      </section>
+      <div className="grid grid-cols-2 gap-3">
         <Link href="/body" className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
           <p className="font-heading text-2xl">Body</p>
           <p className="text-sm text-muted-foreground">Weight, fat, tape</p>
