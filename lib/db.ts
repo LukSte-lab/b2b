@@ -134,6 +134,10 @@ CREATE INDEX IF NOT EXISTS body_date ON body_measures(date);
 CREATE UNIQUE INDEX IF NOT EXISTS activities_ext ON activities(external_key);
 CREATE UNIQUE INDEX IF NOT EXISTS food_ext ON food_logs(external_key);
 CREATE UNIQUE INDEX IF NOT EXISTS body_ext ON body_measures(external_key);
+CREATE TABLE IF NOT EXISTS meta (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
 `;
 
 export type PlanRow = {

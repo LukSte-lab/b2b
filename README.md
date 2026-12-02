@@ -8,11 +8,12 @@ The phone UI is a client of `/api/v1`. A later SwiftUI or React Native app, and 
 
 ```bash
 npm install
-cp .env.example .env.local   # already filled with local defaults
+cp .env.example .env.local
+# Put your own values in .env.local for APP_PASSCODE, IMPORT_API_KEY, and SESSION_SECRET.
 npm run dev
 ```
 
-Open [http://127.0.0.1:43123](http://127.0.0.1:43123). The local passcode is `burj0630`. Change `APP_PASSCODE`, `SESSION_SECRET`, and `IMPORT_API_KEY` before anyone else can reach the machine, and remove `NEXT_PUBLIC_PASSCODE_HINT` so the login screen stops showing it.
+Open [http://127.0.0.1:43123](http://127.0.0.1:43123). The passcode is whatever you set as `APP_PASSCODE` in `.env.local`. Production refuses to start if `APP_PASSCODE`, `IMPORT_API_KEY`, or `SESSION_SECRET` is missing. None of those three has a production default, and the passcode and import key have no default in development either.
 
 The database is created on first request at `data/training.db` (SQLite, WAL). It is seeded with:
 
@@ -30,7 +31,7 @@ npm run import -- fixtures/sheet-export.sample.json
 
 ## What’s on the phone
 
-Bottom tabs, safe areas, dark by default (light from More):
+Bottom tabs, safe areas, light by default (dark from More):
 
 | Screen | What it does |
 | --- | --- |
@@ -55,7 +56,7 @@ Authorization: Bearer $IMPORT_API_KEY
 
 ```bash
 curl -s -c /tmp/b2b.cj -H 'content-type: application/json' \
-  -d '{"passcode":"burj0630"}' \
+  -d '{"passcode":"<APP_PASSCODE>"}' \
   http://127.0.0.1:43123/api/v1/auth/login
 ```
 
@@ -150,19 +151,52 @@ Easy heart rate stays under 148. Threshold reps are 165–169. Race pace is 6:50
 
 Fat fills whatever calories the carb and protein targets leave. Fuel on the run is dates and honey with salt. No gels.
 
-Planned run volume: 23, 26, 29, 32, 34, 30, 21, then 29.1 km in race week. The long run builds 12 → 13 → 14 → 16 → 18, with a 16 km rehearsal and a 10 km 06:30 rehearsal in the taper.
+The committed plan is `fixtures/sheet-export.json` (his Google Sheet). A new database imports it once: the edited eight weeks, plus 22–29 November as history. Long runs in that sheet are 10, 12, 10, 14, 16, 18, 12, then the race.
 
 ## Deploy
 
-SQLite is the right store for one person on one machine. Do not put this on a serverless host that forgets the disk. A small VPS or Fly/Railway-style container with a volume on `/app/data` is enough.
+SQLite on Vercel, Netlify, or any other serverless host forgets the file between requests. This app keeps SQLite and runs as a long-lived container with a disk. Fly.io in Dubai (`dxb`) is the setup below. A VPS with `docker compose` and a volume on `/data` is the same idea. You need a Fly account; this repo cannot create one for you.
+
+1. Install the CLI and sign in: <https://fly.io/docs/hands-on/install-flyctl/> then `fly auth login`.
+2. From this directory, create the app (the name in `fly.toml` is `b2b-plan`; change it if that name is taken):
 
 ```bash
-cp .env.example .env
-# edit the three secrets
+fly apps create b2b-plan
+```
+
+3. Create a 1 GB volume in Dubai. The database file lives here and survives deploys:
+
+```bash
+fly volume create b2b_data --size 1 --region dxb --app b2b-plan
+```
+
+4. Set the three secrets. Use your own values. They are not in the image and not in git:
+
+```bash
+fly secrets set \
+  APP_PASSCODE="…" \
+  IMPORT_API_KEY="…" \
+  SESSION_SECRET="…" \
+  --app b2b-plan
+```
+
+5. Deploy. The first boot creates `/data/training.db` and imports the sheet.
+
+```bash
+fly deploy
+```
+
+6. Open the URL Fly prints, `https://b2b-plan.fly.dev` unless you renamed the app. Sign in with `APP_PASSCODE`.
+
+`fly.toml` stops the machine when idle and starts it on the next request, so the disk stays and the bill stays small. The first open after an idle period takes a few seconds. To keep it warm: `fly scale count 1 --app b2b-plan` and set `min_machines_running = 1` in `fly.toml`.
+
+Local Docker is the same container, still only on your machine until you publish it:
+
+```bash
 docker compose up --build
 ```
 
-The image runs `next build` and listens on 43123. Point the volume at `data/` so the plan survives a rebuild. There is no public signup and no shared database.
+Point that at a host only if the host gives the container a persistent disk at `/data`.
 
 ## Tests
 

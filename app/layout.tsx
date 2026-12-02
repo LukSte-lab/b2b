@@ -17,8 +17,8 @@ const themeScript = `
 try {
   var t = localStorage.getItem("b2b-theme");
   var root = document.documentElement;
-  if (t === "light") root.classList.remove("dark");
-  else root.classList.add("dark");
+  if (t === "dark") root.classList.add("dark");
+  else root.classList.remove("dark");
 } catch (e) {}
 `;
 
@@ -29,7 +29,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
+    statusBarStyle: "default",
     title: "B2B Plan",
   },
   icons: {
@@ -45,15 +45,12 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#121714" },
-    { media: "(prefers-color-scheme: light)", color: "#f4f0e6" },
-  ],
+  themeColor: "#f6f7f6",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`dark ${outfit.variable} ${fraunces.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${outfit.variable} ${fraunces.variable}`} suppressHydrationWarning>
       <body className="antialiased">
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         {children}

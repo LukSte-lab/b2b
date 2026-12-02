@@ -12,7 +12,7 @@ export default function MorePage() {
   const router = useRouter();
   const [rows, setRows] = useState<Benchmark[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [theme, setTheme] = useState("dark");
+  const [theme, setTheme] = useState("light");
 
   useEffect(() => {
     setTheme(document.documentElement.classList.contains("dark") ? "dark" : "light");

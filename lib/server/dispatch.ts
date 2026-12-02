@@ -332,7 +332,8 @@ export function dispatch(db: DB, method: string, parts: string[], payload: unkno
       const today = dubaiToday();
       const days = listPlan(db);
       const weeks = [];
-      for (let week = 1; week <= 8; week += 1) {
+      const weekNumbers = [...new Set(days.map((day) => day.week))].sort((a, b) => a - b);
+      for (const week of weekNumbers) {
         const slice = days.filter((day) => day.week === week);
         if (!slice.length) continue;
         weeks.push({ week, start: slice[0].date, end: slice[slice.length - 1].date, days: slice });

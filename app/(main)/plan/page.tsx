@@ -7,6 +7,7 @@ import { PlanSheet } from "@/components/plan-sheet";
 import { ErrorBlock, LoadingBlock } from "@/components/states";
 import { api, readCache, saveCache } from "@/lib/client";
 import { formatShortDate, formatWeekdayShort } from "@/lib/dates";
+import { formatDuration, formatKm } from "@/lib/format";
 import { WEEK_THEMES } from "@/lib/plan-data";
 import type { PlanDay, Profile } from "@/lib/types";
 
@@ -70,17 +71,17 @@ export default function PlanPage() {
         </p>
         {offline ? <p className="mt-1 text-sm text-hr">Offline. This is the saved plan.</p> : null}
       </header>
-      <div className="grid grid-cols-8 gap-1">
+      <div className="grid grid-cols-9 gap-1">
         {data.weeks.map((item) => (
-          <Button key={item.week} className="px-0" variant={item.week === week ? "default" : "outline"} onClick={() => setWeek(item.week)}>
-            {item.week}
+          <Button key={item.week} className="px-0 text-xs" variant={item.week === week ? "default" : "outline"} onClick={() => setWeek(item.week)}>
+            {item.week === 0 ? "Pre" : item.week}
           </Button>
         ))}
       </div>
       <div>
-        <h2 className="font-heading text-2xl">{WEEK_THEMES[week - 1]}</h2>
+        <h2 className="font-heading text-2xl">{week === 0 ? "Before the block" : WEEK_THEMES[week - 1]}</h2>
         <p className="text-sm text-muted-foreground">
-          {formatShortDate(selected.start)} – {formatShortDate(selected.end)} · {km.toFixed(1)} km planned
+          {formatShortDate(selected.start)} – {formatShortDate(selected.end)} · {km.toFixed(1)} km {week === 0 ? "logged" : "planned"}
         </p>
       </div>
       <ul className="grid gap-2">
@@ -103,7 +104,7 @@ export default function PlanPage() {
                 </div>
                 <p className="mt-1 font-medium">{day.title}</p>
                 <p className="text-sm text-muted-foreground">
-                  {day.km != null ? `${day.km} km` : day.durationMin ? `${day.durationMin} min` : "No load"}
+                  {day.km != null ? formatKm(day.km) : day.durationMin ? formatDuration(day.durationMin) : "No load"}
                   {day.targetHr ? ` · ${day.targetHr}` : ""}
                 </p>
               </button>

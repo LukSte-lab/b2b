@@ -4,6 +4,7 @@ import path from "path";
 import { afterEach, describe, expect, it } from "vitest";
 import { openDatabase } from "../lib/db";
 import { parseCsv, toCsv } from "../lib/csv";
+import { applyBundledSheet } from "../lib/boot";
 import { applyImport, createFood, foodTotals, getPlanDay, listActivities, swapPlanDays, updatePlanDay } from "../lib/repo";
 import { bundleFromSheetExport } from "../lib/sheet-import";
 import { checkPasscode, signSession, verifySession } from "../lib/auth";
@@ -21,17 +22,28 @@ afterEach(() => {
 });
 
 describe("repository", () => {
-  it("seeds the plan, benchmarks, and the 1 Dec measure", () => {
+  it("seeds the plan, then the sheet replaces it with his edits and the November history", () => {
     const db = tempDb();
-    const race = getPlanDay(db, "2027-01-24");
-    expect(race?.title).toContain("Burj2Burj");
+    applyBundledSheet(db);
+    const today = getPlanDay(db, "2026-12-02");
+    expect(today?.title.toLowerCase()).toContain("shoulders");
+    expect(today?.title.toLowerCase()).toContain("treadmill");
+    expect(today?.detail.toLowerCase()).not.toContain("chest & triceps");
+    expect(getPlanDay(db, "2026-11-30")?.status).toBe("done");
+    expect(getPlanDay(db, "2026-12-01")?.sessionType).toBe("rest");
+    expect(getPlanDay(db, "2026-12-01")?.status).toBe("swapped");
+    const history = db.prepare("SELECT COUNT(*) AS n FROM plan_days WHERE week = 0").get() as { n: number };
+    expect(history.n).toBe(8);
+    const activities = listActivities(db, "2026-11-22", "2026-12-01");
+    expect(activities.length).toBe(9);
     const opening = db.prepare("SELECT weight_kg, body_fat_pct FROM body_measures WHERE date = '2026-12-01'").get() as {
       weight_kg: number;
       body_fat_pct: number;
     };
     expect(opening).toEqual({ weight_kg: 93.1, body_fat_pct: 31 });
-    const benches = db.prepare("SELECT COUNT(*) AS n FROM benchmarks").get() as { n: number };
-    expect(benches.n).toBeGreaterThan(10);
+    const race = getPlanDay(db, "2027-01-24");
+    expect(race?.title).toContain("Burj2Burj");
+    expect(race?.startTime).toBe("06:30");
   });
 
   it("sums a day's food against the plate", () => {
@@ -61,10 +73,10 @@ describe("repository", () => {
 
   it("swaps two sessions and can mark a day done", () => {
     const db = tempDb();
-    swapPlanDays(db, "2026-12-01", "2026-12-03");
-    expect(getPlanDay(db, "2026-12-01")?.sessionType).toBe("easy_run");
-    expect(getPlanDay(db, "2026-12-01")?.km).toBe(5);
-    expect(getPlanDay(db, "2026-12-03")?.km).toBe(6);
+    applyBundledSheet(db);
+    swapPlanDays(db, "2026-12-06", "2026-12-08");
+    expect(getPlanDay(db, "2026-12-06")?.km).toBe(6);
+    expect(getPlanDay(db, "2026-12-08")?.km).toBe(10);
     const done = updatePlanDay(db, "2026-12-02", { status: "done" });
     expect(done.status).toBe("done");
     const log = db.prepare("SELECT adherence FROM daily_logs WHERE date = '2026-12-02'").get() as { adherence: string };

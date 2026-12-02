@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { authorize } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { boot } from "@/lib/boot";
 import { dispatch, type DispatchResult } from "@/lib/server/dispatch";
 
 export const runtime = "nodejs";
@@ -40,7 +40,7 @@ async function handle(req: Request, parts: string[]) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const payload = req.method === "GET" || req.method === "DELETE" ? null : await readPayload(req);
-  const result = dispatch(getDb(), req.method, parts, payload, new URL(req.url));
+  const result = dispatch(boot(), req.method, parts, payload, new URL(req.url));
   return respond(result);
 }
 

@@ -1,6 +1,13 @@
 import fs from "fs";
 import puppeteer from "puppeteer-core";
 
+function localPasscode() {
+  if (process.env.APP_PASSCODE) return process.env.APP_PASSCODE;
+  const line = fs.readFileSync(".env.local", "utf8").split("\n").find((entry) => entry.startsWith("APP_PASSCODE="));
+  return line ? line.slice("APP_PASSCODE=".length).trim() : "";
+}
+
+const passcode = localPasscode();
 const base = process.env.BASE_URL || "http://127.0.0.1:43123";
 const out = process.env.SHOT_DIR || "/opt/cursor/artifacts";
 fs.mkdirSync(out, { recursive: true });
@@ -32,14 +39,22 @@ async function shot(name) {
 
 await page.goto(`${base}/login`, { waitUntil: "networkidle0" });
 await page.waitForSelector("#passcode");
-await page.type("#passcode", "burj0630");
+await shot("login");
+await page.type("#passcode", passcode);
 await page.click("button[type=submit]");
-await page.waitForFunction(() => document.body.innerText.includes("Chest"), { timeout: 20000 });
+await page.waitForFunction(() => document.body.innerText.includes("Shoulders"), { timeout: 20000 });
 await shot("today");
 
 await page.goto(`${base}/plan`, { waitUntil: "networkidle0" });
 await page.waitForFunction(() => document.body.innerText.includes("Eight weeks"));
 await shot("plan");
+const pre = await page.$$("button");
+for (const button of pre) {
+  const text = await button.evaluate((node) => node.textContent.trim());
+  if (text === "Pre") await button.click();
+}
+await page.waitForFunction(() => document.body.innerText.includes("Before the block"));
+await shot("plan-history");
 
 await page.goto(`${base}/log`, { waitUntil: "networkidle0" });
 await page.waitForFunction(() => document.body.innerText.includes("Recovery"));
@@ -144,20 +159,13 @@ for (const date of ["2026-12-08", "2026-12-10"]) {
   await call(`/api/v1/plan/${date}`, { method: "PATCH", body: JSON.stringify({ status: "planned", swapNote: null }) });
 }
 const restored = await call("/api/v1/today?date=2026-12-08");
-if (restored.plan.km !== 7 || restored.plan.status !== "planned") {
+if (restored.plan.km !== 6 || restored.plan.status !== "planned") {
   throw new Error(`swap did not restore, km=${restored.plan.km} status=${restored.plan.status}`);
 }
 
 const exported = await fetch(`${base}/api/v1/export?dataset=plan&format=csv`, { headers });
 const csv = await exported.text();
 if (!csv.startsWith("date,week")) throw new Error(csv.slice(0, 80));
-
-await page.evaluate(() => {
-  document.documentElement.classList.remove("dark");
-});
-await page.goto(`${base}/`, { waitUntil: "networkidle0" });
-await page.evaluate(() => document.documentElement.classList.remove("dark"));
-await shot("today-light");
 
 const finalToday = await call("/api/v1/today?date=2026-12-02");
 if (finalToday.plan.status !== "planned") throw new Error("left today marked");

@@ -3,24 +3,29 @@ import { createHash, createHmac, timingSafeEqual } from "crypto";
 export const SESSION_COOKIE = "b2b_session";
 const NINETY_DAYS_MS = 1000 * 60 * 60 * 24 * 90;
 
+function requiredSecret(name: string, devFallback?: string): string {
+  const value = process.env[name];
+  if (value) return value;
+  if (process.env.NODE_ENV === "production" || !devFallback) {
+    throw new Error(`${name} is not set. Add it to the host environment before starting.`);
+  }
+  return devFallback;
+}
+
 export function sessionSecret(): string {
-  return process.env.SESSION_SECRET || "dev-only-session-secret-change-me";
+  return requiredSecret("SESSION_SECRET", "dev-only-session-secret");
 }
 
 export function appPasscode(): string {
-  return process.env.APP_PASSCODE || "burj0630";
+  return requiredSecret("APP_PASSCODE");
 }
 
 export function importApiKey(): string {
-  return process.env.IMPORT_API_KEY || "dev-import-key-change-me";
+  return requiredSecret("IMPORT_API_KEY");
 }
 
 export function usingDefaultSecrets(): boolean {
-  return (
-    !process.env.APP_PASSCODE ||
-    !process.env.SESSION_SECRET ||
-    !process.env.IMPORT_API_KEY
-  );
+  return !process.env.APP_PASSCODE || !process.env.SESSION_SECRET || !process.env.IMPORT_API_KEY;
 }
 
 export function safeEqual(a: string, b: string): boolean {

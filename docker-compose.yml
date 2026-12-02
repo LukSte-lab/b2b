@@ -4,8 +4,10 @@ services:
     ports:
       - "43123:43123"
     env_file: .env
+    environment:
+      DATABASE_PATH: /data/training.db
     volumes:
-      - b2b-data:/app/data
+      - b2b-data:/data
 
 volumes:
   b2b-data:

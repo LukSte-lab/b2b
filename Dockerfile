@@ -9,6 +9,7 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 ENV NODE_ENV=production
+ENV DATABASE_PATH=/data/training.db
 RUN npm run build
 EXPOSE 43123
 CMD ["npm", "start"]

@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
-import { ATHLETE, CARB_LOAD_DATES } from "./athlete";
+import { ATHLETE, CARB_LOAD_DATES, PLAN_START } from "./athlete";
+import { daysBetween, weekdayName } from "./dates";
 import {
   activityFromRow,
   benchmarkFromRow,
@@ -11,7 +12,7 @@ import {
 } from "./db";
 import { dayTypeFor, macrosFor } from "./macros";
 import { buildProgress } from "./progress";
-import type { ImportBundle } from "./sheet-import";
+import type { ImportBundle, ImportedPlan } from "./sheet-import";
 import type {
   Activity,
   ActivityKind,
@@ -104,7 +105,8 @@ function writePlan(db: DB, day: PlanDay) {
 function withLoadOverride(day: PlanDay): PlanDay {
   if ((CARB_LOAD_DATES as readonly string[]).includes(day.date) && day.sessionType === "rest") {
     const macros = macrosFor("load");
-    return { ...day, ...macros, title: day.title.includes("carb") ? day.title : "Rest · carb load" };
+    const generic = day.title === "Rest" || day.title === "Rest · carb load";
+    return { ...day, ...macros, title: generic ? "Rest · carb load" : day.title };
   }
   return day;
 }
@@ -634,6 +636,66 @@ export function progressReport(db: DB, today: string) {
   });
 }
 
+function weekFor(date: string, explicit?: number): number {
+  if (explicit != null) return explicit;
+  if (date < PLAN_START) return 0;
+  return Math.floor(daysBetween(PLAN_START, date) / 7) + 1;
+}
+
+function insertImportedPlanDay(db: DB, day: ImportedPlan, patch: PlanPatch) {
+  const sessionType = patch.sessionType ?? "rest";
+  const dayType = patch.dayType ?? dayTypeFor(day.date, sessionType);
+  const macros = macrosFor(dayType);
+  const row: PlanDay = {
+    date: day.date,
+    week: weekFor(day.date, day.week),
+    weekday: weekdayName(day.date),
+    sessionType,
+    title: patch.title || "History",
+    detail: patch.detail || "",
+    km: patch.km ?? null,
+    targetHr: patch.targetHr ?? null,
+    durationMin: patch.durationMin ?? null,
+    startTime: patch.startTime ?? "",
+    kcal: patch.kcal ?? macros.kcal,
+    carbsG: patch.carbsG ?? macros.carbsG,
+    carbsMin: patch.carbsMin ?? macros.carbsMin,
+    carbsMax: patch.carbsMax ?? macros.carbsMax,
+    proteinG: patch.proteinG ?? macros.proteinG,
+    fatG: patch.fatG ?? macros.fatG,
+    fuelling: patch.fuelling || "",
+    dayType,
+    status: patch.status ?? "planned",
+    swapNote: null,
+    edited: true,
+  };
+  db.prepare(`
+    INSERT INTO plan_days (
+      date, week, weekday, session_type, title, detail, km, target_hr, duration_min,
+      start_time, kcal, carbs_g, carbs_min, carbs_max, protein_g, fat_g, fuelling,
+      day_type, status, swap_note, edited
+    ) VALUES (
+      @date, @week, @weekday, @sessionType, @title, @detail, @km, @targetHr, @durationMin,
+      @startTime, @kcal, @carbsG, @carbsMin, @carbsMax, @proteinG, @fatG, @fuelling,
+      @dayType, @status, @swapNote, 1
+    )
+  `).run(row);
+}
+
+function saveImportedBody(db: DB, measure: BodyInput) {
+  const rows = db.prepare("SELECT id FROM body_measures WHERE date = ? ORDER BY created_at").all(measure.date) as {
+    id: string;
+  }[];
+  if (!rows.length) {
+    createBody(db, measure);
+    return;
+  }
+  updateBody(db, rows[0].id, measure);
+  for (const extra of rows.slice(1)) {
+    db.prepare("DELETE FROM body_measures WHERE id = ?").run(extra.id);
+  }
+}
+
 export type ImportResult = {
   plan: number;
   activities: number;
@@ -650,20 +712,23 @@ export function applyImport(db: DB, bundle: ImportBundle): ImportResult {
       if (day.sessionType) patch.sessionType = day.sessionType as SessionType;
       if (day.title) patch.title = day.title;
       if (day.detail) patch.detail = day.detail;
-      if (day.km != null) patch.km = day.km;
-      if (day.targetHr) patch.targetHr = day.targetHr;
-      if (day.durationMin != null) patch.durationMin = day.durationMin;
-      if (day.startTime) patch.startTime = day.startTime;
+      if ("km" in day) patch.km = day.km ?? null;
+      if ("targetHr" in day) patch.targetHr = day.targetHr ?? null;
+      if ("durationMin" in day) patch.durationMin = day.durationMin ?? null;
+      if ("startTime" in day) patch.startTime = day.startTime ?? "";
       if (day.fuelling) patch.fuelling = day.fuelling;
       if (day.dayType) patch.dayType = day.dayType as DayType;
       if (day.status) patch.status = day.status as PlanStatus;
       if (day.kcal != null) patch.kcal = day.kcal;
       if (day.carbsG != null) patch.carbsG = day.carbsG;
+      if (day.carbsMin != null) patch.carbsMin = day.carbsMin;
+      if (day.carbsMax != null) patch.carbsMax = day.carbsMax;
       if (day.proteinG != null) patch.proteinG = day.proteinG;
       if (day.fatG != null) patch.fatG = day.fatG;
       if (Object.keys(patch).length) {
         const exists = getPlanDay(db, day.date);
         if (exists) updatePlanDay(db, day.date, patch);
+        else insertImportedPlanDay(db, day, patch);
       }
     }
     for (const activity of bundle.activities) {
@@ -675,7 +740,7 @@ export function applyImport(db: DB, bundle: ImportBundle): ImportResult {
     }
     for (const food of bundle.food) createFood(db, food);
     for (const measure of bundle.body) {
-      createBody(db, measure);
+      saveImportedBody(db, measure);
     }
     for (const bench of bundle.benchmarks) {
       db.prepare(`

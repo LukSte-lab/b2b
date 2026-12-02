@@ -140,11 +140,12 @@ export function buildProgress(input: {
   daily: DailyLog[];
   body: BodyMeasure[];
 }): ProgressReport {
+  const block = input.plan.filter((day) => day.week >= 1);
   return {
-    adherence: adherence(input.plan, input.today),
-    openDays: openDays(input.plan, input.today),
-    weeks: weeklyKm(input.plan, input.activities),
-    longRuns: longRunSeries(input.plan, input.activities),
+    adherence: adherence(block, input.today),
+    openDays: openDays(block, input.today),
+    weeks: weeklyKm(block, input.activities),
+    longRuns: longRunSeries(block, input.activities),
     weight: bodySeries(input.body, input.daily, "weightKg"),
     bodyFat: bodySeries(input.body, input.daily, "bodyFatPct"),
     restingHr: bodySeries(input.body, input.daily, "restingHr"),
