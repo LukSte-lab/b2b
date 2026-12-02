@@ -3,39 +3,19 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { MealFlow } from "@/components/meal-flow";
 import { MacroCard } from "@/components/macros";
 import { ErrorBlock, EmptyLine, LoadingBlock } from "@/components/states";
 import { api } from "@/lib/client";
 import { addDays, formatLongDate } from "@/lib/dates";
 import { carbsLabel } from "@/lib/macros";
-import { CONFIDENCE, DAY_TYPE_LABELS, MEAL_LABELS, MEAL_TYPES, type Confidence, type FoodLog, type MealType, type PlanDay } from "@/lib/types";
+import { DAY_TYPE_LABELS, MEAL_LABELS, type FoodLog, type PlanDay } from "@/lib/types";
 
 type FuelResponse = {
   date: string;
   foods: FoodLog[];
   logged: { kcal: number; proteinG: number; carbsG: number; fatG: number };
   plan: PlanDay | null;
-};
-
-const BLANK = {
-  id: "",
-  time: "08:00",
-  mealType: "breakfast" as MealType,
-  foods: "",
-  portions: "",
-  kcal: "",
-  proteinG: "",
-  carbsG: "",
-  fatG: "",
-  confidence: "medium" as Confidence,
-  note: "",
-  photoName: "",
-  file: null as File | null,
 };
 
 export default function FuelPage() {
@@ -54,7 +34,7 @@ function FuelInner() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState(BLANK);
+  const [editing, setEditing] = useState<FoodLog | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
   const load = useCallback(async (next?: string) => {
@@ -76,48 +56,14 @@ function FuelInner() {
   }, [initial, load]);
 
   function startEdit(meal?: FoodLog) {
-    setForm(
-      meal
-        ? {
-            id: meal.id,
-            time: meal.time,
-            mealType: meal.mealType,
-            foods: meal.foods,
-            portions: meal.portions ?? "",
-            kcal: String(meal.kcal),
-            proteinG: String(meal.proteinG),
-            carbsG: String(meal.carbsG),
-            fatG: String(meal.fatG),
-            confidence: meal.confidence,
-            note: meal.note ?? "",
-            photoName: meal.photoId ? "Photo attached" : "",
-            file: null,
-          }
-        : { ...BLANK, time: new Date().toTimeString().slice(0, 5) },
-    );
+    setEditing(meal ?? null);
     setOpen(true);
   }
 
-  async function save() {
-    if (!date) return;
-    const body = new FormData();
-    body.set("date", date);
-    body.set("time", form.time);
-    body.set("mealType", form.mealType);
-    body.set("foods", form.foods);
-    body.set("portions", form.portions);
-    body.set("kcal", form.kcal || "0");
-    body.set("proteinG", form.proteinG || "0");
-    body.set("carbsG", form.carbsG || "0");
-    body.set("fatG", form.fatG || "0");
-    body.set("confidence", form.confidence);
-    body.set("note", form.note);
-    if (form.file) body.set("photo", form.file);
-    const path = form.id ? `/api/v1/food/${form.id}` : "/api/v1/food";
-    await api(path, { method: form.id ? "PATCH" : "POST", body });
+  async function saved() {
     setOpen(false);
     setMessage("Meal saved.");
-    await load(date);
+    if (date) await load(date);
   }
 
   async function remove(id: string) {
@@ -149,7 +95,7 @@ function FuelInner() {
       {message ? <p className="text-sm text-primary">{message}</p> : null}
       <div className="flex items-center justify-between">
         <h2 className="font-heading text-2xl">Logged</h2>
-        <Button onClick={() => startEdit()}>Add meal</Button>
+        <Button className="h-11 px-4 text-base" onClick={() => startEdit()}>Add meal</Button>
       </div>
       {data.foods.length === 0 ? <EmptyLine>Nothing logged yet. The target still stands.</EmptyLine> : null}
       <ul className="grid gap-2">
@@ -175,84 +121,7 @@ function FuelInner() {
           </li>
         ))}
       </ul>
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="bottom" className="max-h-[88dvh] overflow-y-auto rounded-t-3xl">
-          <SheetHeader>
-            <SheetTitle className="font-heading text-2xl">{form.id ? "Edit meal" : "Add meal"}</SheetTitle>
-          </SheetHeader>
-          <div className="grid gap-3 px-4 pb-6">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="grid gap-1.5">
-                <Label htmlFor="time">Time</Label>
-                <Input id="time" type="time" value={form.time} onChange={(event) => setForm({ ...form, time: event.target.value })} />
-              </div>
-              <div className="grid gap-1.5">
-                <Label>Meal</Label>
-                <Select value={form.mealType} onValueChange={(value) => setForm({ ...form, mealType: value as MealType })}>
-                  <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {MEAL_TYPES.map((type) => (
-                      <SelectItem key={type} value={type}>{MEAL_LABELS[type]}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="foods">Foods</Label>
-              <Textarea id="foods" rows={3} value={form.foods} onChange={(event) => setForm({ ...form, foods: event.target.value })} placeholder="Eggs, rice, dates, honey" />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="portions">Portions</Label>
-              <Input id="portions" value={form.portions} onChange={(event) => setForm({ ...form, portions: event.target.value })} placeholder="2 eggs, 150 g rice" />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Num label="kcal" value={form.kcal} onChange={(kcal) => setForm({ ...form, kcal })} />
-              <Num label="Protein" value={form.proteinG} onChange={(proteinG) => setForm({ ...form, proteinG })} />
-              <Num label="Carbs" value={form.carbsG} onChange={(carbsG) => setForm({ ...form, carbsG })} />
-              <Num label="Fat" value={form.fatG} onChange={(fatG) => setForm({ ...form, fatG })} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label>Confidence</Label>
-              <Select value={form.confidence} onValueChange={(value) => setForm({ ...form, confidence: value as typeof form.confidence })}>
-                <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {CONFIDENCE.map((item) => (
-                    <SelectItem key={item} value={item}>{item}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="note">Note</Label>
-              <Input id="note" value={form.note} onChange={(event) => setForm({ ...form, note: event.target.value })} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="photo">Photo</Label>
-              <Input
-                id="photo"
-                type="file"
-                accept="image/*"
-                onChange={(event) => {
-                  const file = event.target.files?.[0] ?? null;
-                  setForm({ ...form, file, photoName: file?.name ?? "" });
-                }}
-              />
-              {form.photoName ? <p className="text-xs text-muted-foreground">{form.photoName}</p> : null}
-            </div>
-            <Button onClick={save} disabled={!form.foods.trim()}>Save meal</Button>
-          </div>
-        </SheetContent>
-      </Sheet>
-    </div>
-  );
-}
-
-function Num({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  return (
-    <div className="grid gap-1.5">
-      <Label htmlFor={label}>{label}</Label>
-      <Input id={label} inputMode="decimal" value={value} onChange={(event) => onChange(event.target.value)} />
+      {date ? <MealFlow open={open} date={date} meal={editing} onClose={() => setOpen(false)} onSaved={saved} /> : null}
     </div>
   );
 }

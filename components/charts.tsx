@@ -44,7 +44,7 @@ export function NutritionBars({ weeks }: { weeks: NutritionWeek[] }) {
           <div key={week.week} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
             <div className="flex h-full w-full items-end justify-center">
               <div
-                className={`w-3 rounded-sm ${week.days === 0 ? "bg-muted" : week.pct >= 100 ? "bg-emerald-600" : "bg-amber-500"}`}
+                className={`w-3 rounded-sm ${week.days === 0 ? "bg-muted" : week.pct >= 100 ? "bg-blue-600" : "bg-amber-500"}`}
                 style={{ height: `${Math.max(week.days ? 4 : 0, week.pct)}%` }}
                 title={`Week ${week.week}: ${week.onTarget} of ${week.days} days`}
               />

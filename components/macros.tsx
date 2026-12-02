@@ -13,14 +13,14 @@ function Meter({ label, value, target, unit }: { label: string; value: number; t
         <span className="num text-muted-foreground">
           {value}
           <span className="text-foreground"> / {target}{unit}</span>
-          <span className={on ? "text-emerald-700" : "text-amber-700"}>
+          <span className={on ? "text-blue-700" : "text-amber-700"}>
             {" "}
             · {left >= 0 ? `${left} left` : `${Math.abs(left)} over`}
           </span>
         </span>
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-muted">
-        <div className={`h-full rounded-full ${on ? "bg-emerald-600" : "bg-amber-500"}`} style={{ width: `${pct}%` }} />
+        <div className={`h-full rounded-full ${on ? "bg-blue-600" : "bg-amber-500"}`} style={{ width: `${pct}%` }} />
       </div>
     </div>
   );
@@ -30,17 +30,17 @@ export function MacroCard({ plan, logged }: { plan: PlanDay; logged: MacroLogged
   const on = plateOnTarget(logged, plan);
   const carbs = carbsLabel(plan);
   return (
-    <section className={`rounded-2xl bg-card p-4 ring-1 ${on ? "ring-emerald-600/70" : "ring-amber-500/80"}`}>
+    <section className={`rounded-2xl bg-card p-4 ring-1 ${on ? "ring-blue-600/70" : "ring-amber-500/80"}`}>
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="font-heading text-xl">Plate</h2>
-        <p className={`text-sm font-medium ${on ? "text-emerald-700" : "text-amber-700"}`}>
+        <p className={`text-sm font-medium ${on ? "text-blue-700" : "text-amber-700"}`}>
           {on ? "Within 10%" : "Outside 10%"}
         </p>
       </div>
       <p className="num mt-1 text-sm text-muted-foreground">
         {logged.kcal}
         <span className="text-foreground"> / {plan.kcal} kcal</span>
-        <span className={withinTenPercent(logged.kcal, plan.kcal) ? "text-emerald-700" : "text-amber-700"}>
+        <span className={withinTenPercent(logged.kcal, plan.kcal) ? "text-blue-700" : "text-amber-700"}>
           {" "}
           · {remaining(logged.kcal, plan.kcal) >= 0
             ? `${remaining(logged.kcal, plan.kcal)} left`

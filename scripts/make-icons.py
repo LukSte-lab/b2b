@@ -5,10 +5,10 @@ import struct
 import zlib
 from pathlib import Path
 
-INK = (23, 33, 28, 255)
-CREAM = (243, 239, 228, 255)
-LIME = (214, 242, 92, 255)
-TEAL = (143, 217, 196, 255)
+INK = (37, 99, 235, 255)
+CREAM = (255, 255, 255, 255)
+LIME = (254, 240, 138, 255)
+TEAL = (191, 219, 254, 255)
 
 
 def chunk(tag: bytes, data: bytes) -> bytes:

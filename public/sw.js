@@ -1,4 +1,4 @@
-const CACHE = "b2b-plan-v4";
+const CACHE = "b2b-plan-v5";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
