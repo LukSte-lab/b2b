@@ -1,6 +1,7 @@
 import { ATHLETE } from "./athlete";
 import { addDays } from "./dates";
-import type { Activity, BodyMeasure, DailyLog, PlanDay } from "./types";
+import { weeklyNutrition, type NutritionWeek } from "./nutrition";
+import type { Activity, BodyMeasure, DailyLog, FoodLog, PlanDay } from "./types";
 
 export type WeekKm = {
   week: number;
@@ -30,6 +31,7 @@ export type ProgressReport = {
   readiness: Point[];
   hrv: Point[];
   sleep: Point[];
+  nutrition: NutritionWeek[];
   targets: {
     weightLow: number;
     weightHigh: number;
@@ -139,6 +141,7 @@ export function buildProgress(input: {
   activities: Activity[];
   daily: DailyLog[];
   body: BodyMeasure[];
+  food: FoodLog[];
 }): ProgressReport {
   const block = input.plan.filter((day) => day.week >= 1);
   return {
@@ -152,6 +155,7 @@ export function buildProgress(input: {
     readiness: seriesFromDaily(input.daily, (log) => log.readiness),
     hrv: seriesFromDaily(input.daily, (log) => log.hrv),
     sleep: seriesFromDaily(input.daily, (log) => log.sleepHours),
+    nutrition: weeklyNutrition(block, input.food, input.today),
     targets: {
       weightLow: ATHLETE.targetWeightLow,
       weightHigh: ATHLETE.targetWeightHigh,

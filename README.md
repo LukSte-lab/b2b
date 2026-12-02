@@ -125,7 +125,7 @@ A sheet export uses the same URL:
 { "ranges": [{ "sheet": "Daily Tracker", "csv": "Date,Activity,...\n2026-12-01,Easy run,..." }] }
 ```
 
-Tabs named Plan, Daily Tracker (or Garmin / Log), Food, and Benchmarks are recognised. Headers are matched loosely (`Avg HR`, `Done vs plan`, `Body Fat`, `Pace` as `m:ss`).
+Tabs named Plan, Daily Tracker (or Garmin / Log), Food Log, and Benchmarks are recognised. A Food Log tab uses Date, Time, Meal, Foods & portions, kcal, Protein, Carbs, Fat, Confidence, Note. The same meal (date + time + meal type) is updated on the next push, not inserted again. Headers are matched loosely (`Avg HR`, `Done vs plan`, `Body Fat`, `Pace` as `m:ss`).
 
 CSV for one dataset:
 

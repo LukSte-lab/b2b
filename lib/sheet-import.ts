@@ -196,6 +196,8 @@ const HEADER_ALIAS: Record<string, string> = {
   "meal type": "meal",
   foods: "foods",
   food: "foods",
+  "foods & portions": "foods",
+  "foods and portions": "foods",
   portions: "portions",
   portion: "portions",
   confidence: "confidence",
@@ -398,6 +400,16 @@ function mealType(value: string): MealType {
   return "snack";
 }
 
+export function foodClock(value: string): string {
+  const match = value.trim().match(/^(\d{1,2}):(\d{2})/);
+  if (!match) return "08:00";
+  return `${match[1].padStart(2, "0")}:${match[2]}`;
+}
+
+export function foodExternalKey(date: string, time: string, meal: string): string {
+  return `food:${date}:${foodClock(time)}:${meal}`;
+}
+
 function confidence(value: string): Confidence {
   const text = value.toLowerCase();
   if (text.startsWith("h")) return "high";
@@ -433,12 +445,15 @@ export function bundleFromSections(sections: SheetSection[]): ImportBundle {
     if (name.includes("food") || name.includes("nutrition") || name.includes("meal")) {
       for (const row of table) {
         const date = isoDate(row.date || "");
-        if (!date || !(row.foods || row.food)) continue;
+        const foods = row.foods || row.food || "";
+        if (!date || !foods) continue;
+        const time = foodClock(row.time || "08:00");
+        const meal = mealType(row.meal || "");
         bundle.food.push({
           date,
-          time: row.time || "08:00",
-          mealType: mealType(row.meal || ""),
-          foods: row.foods,
+          time,
+          mealType: meal,
+          foods,
           portions: row.portions || null,
           kcal: numOrNull(row.kcal) ?? 0,
           proteinG: numOrNull(row.protein) ?? 0,
@@ -446,7 +461,7 @@ export function bundleFromSections(sections: SheetSection[]): ImportBundle {
           fatG: numOrNull(row.fat) ?? 0,
           confidence: confidence(row.confidence || ""),
           note: row.notes || null,
-          externalKey: `sheet:food:${date}:${row.time || "08:00"}:${row.foods}`.slice(0, 180),
+          externalKey: foodExternalKey(date, time, meal),
         });
       }
       continue;

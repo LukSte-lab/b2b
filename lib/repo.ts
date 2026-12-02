@@ -636,6 +636,7 @@ export function progressReport(db: DB, today: string) {
     activities: listActivities(db),
     daily: listDaily(db),
     body: listBody(db),
+    food: listFood(db),
   });
 }
 

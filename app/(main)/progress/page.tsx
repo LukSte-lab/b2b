@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Trend, WeekBars } from "@/components/charts";
+import { NutritionBars, Trend, WeekBars } from "@/components/charts";
 import { ErrorBlock, LoadingBlock } from "@/components/states";
 import { api } from "@/lib/client";
 import { formatShortDate } from "@/lib/dates";
@@ -56,6 +56,15 @@ export default function ProgressPage() {
             ))}
           </ul>
         ) : null}
+      </section>
+      <section className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+        <h2 className="font-heading text-xl">Plate adherence</h2>
+        <p className="mb-3 text-sm text-muted-foreground">
+          Week {data.nutrition.find((week) => week.days > 0)?.week ?? 1}:{" "}
+          {data.nutrition.find((week) => week.days > 0)?.onTarget ?? 0} of{" "}
+          {data.nutrition.find((week) => week.days > 0)?.days ?? 0} days within 10% of kcal, protein, carbs, and fat.
+        </p>
+        <NutritionBars weeks={data.nutrition} />
       </section>
       <section className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
         <h2 className="font-heading text-xl">Weekly kilometres</h2>

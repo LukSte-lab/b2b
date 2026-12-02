@@ -1,3 +1,4 @@
+import type { NutritionWeek } from "@/lib/nutrition";
 import type { Point, WeekKm } from "@/lib/progress";
 
 export function WeekBars({ weeks }: { weeks: WeekKm[] }) {
@@ -31,6 +32,28 @@ export function WeekBars({ weeks }: { weeks: WeekKm[] }) {
           <i className="inline-block size-2 rounded-sm bg-primary" /> Run
         </span>
       </p>
+    </div>
+  );
+}
+
+export function NutritionBars({ weeks }: { weeks: NutritionWeek[] }) {
+  return (
+    <div>
+      <div className="flex h-36 items-end gap-1.5">
+        {weeks.map((week) => (
+          <div key={week.week} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
+            <div className="flex h-full w-full items-end justify-center">
+              <div
+                className={`w-3 rounded-sm ${week.days === 0 ? "bg-muted" : week.pct >= 100 ? "bg-emerald-600" : "bg-amber-500"}`}
+                style={{ height: `${Math.max(week.days ? 4 : 0, week.pct)}%` }}
+                title={`Week ${week.week}: ${week.onTarget} of ${week.days} days`}
+              />
+            </div>
+            <span className="text-[10px] text-muted-foreground">{week.week}</span>
+          </div>
+        ))}
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">Each bar is the share of days so far whose plate landed within 10%.</p>
     </div>
   );
 }
