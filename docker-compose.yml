@@ -1,0 +1,11 @@
+services:
+  b2b:
+    build: .
+    ports:
+      - "43123:43123"
+    env_file: .env
+    volumes:
+      - b2b-data:/app/data
+
+volumes:
+  b2b-data:

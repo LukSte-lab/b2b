@@ -1,0 +1,9 @@
+{
+  "ranges": [
+    {
+      "sheet": "Daily Tracker",
+      "range": "Daily Tracker!A1:R3",
+      "csv": "Date,Activity,Duration,Distance,Pace,Avg HR,Training Effect,Anaerobic,Load,Readiness,HRV,Sleep,Resting HR,Acute Load,Weight,Body Fat,Done vs plan,Coach note\n2026-12-01,Easy run,48:20,6.02,8:02,142,3.1,0.2,45,72,41,7.2,58,120,93.1,31,done,Easy and under the cap\n"
+    }
+  ]
+}

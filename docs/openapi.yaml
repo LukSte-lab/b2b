@@ -1,0 +1,210 @@
+openapi: 3.0.3
+info:
+  title: B2B Plan API
+  version: "1.0.0"
+  description: |
+    Private API for Slobodan Eric's Burj2Burj block.
+    Browser clients send the session cookie set by POST /api/v1/auth/login.
+    Scripts and a future iOS app send Authorization: Bearer with either that
+    session token or IMPORT_API_KEY.
+servers:
+  - url: /api/v1
+paths:
+  /auth/login:
+    post:
+      summary: Exchange the passcode for a session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [passcode]
+              properties:
+                passcode: { type: string }
+      responses:
+        "200":
+          description: Session cookie plus bearer token
+  /today:
+    get:
+      parameters:
+        - in: query
+          name: date
+          schema: { type: string, example: "2026-12-02" }
+      responses:
+        "200": { description: Plan, macros, food, activities, recovery }
+  /plan:
+    get:
+      responses:
+        "200": { description: Eight weeks of plan days }
+  /plan/{date}:
+    patch:
+      parameters:
+        - in: path
+          name: date
+          required: true
+          schema: { type: string }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status: { type: string, enum: [planned, done, swapped, skipped] }
+                sessionType: { type: string }
+                title: { type: string }
+                detail: { type: string }
+                km: { type: number, nullable: true }
+                targetHr: { type: string, nullable: true }
+                startTime: { type: string }
+                dayType: { type: string, enum: [rest, train, ride, long, load] }
+                fuelling: { type: string }
+      responses:
+        "200": { description: Updated plan day }
+  /plan/swap:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [a, b]
+              properties:
+                a: { type: string }
+                b: { type: string }
+      responses:
+        "200": { description: The two days after the swap }
+  /activities:
+    get:
+      parameters:
+        - in: query
+          name: from
+          schema: { type: string }
+        - in: query
+          name: to
+          schema: { type: string }
+      responses:
+        "200": { description: Activities }
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ActivityInput" }
+      responses:
+        "201": { description: Created or updated by externalKey }
+  /activities/{id}:
+    patch:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Updated }
+    delete:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Deleted }
+  /daily/{date}:
+    put:
+      parameters:
+        - in: path
+          name: date
+          required: true
+          schema: { type: string }
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DailyInput" }
+      responses:
+        "200": { description: Merged daily log }
+  /food:
+    get:
+      parameters:
+        - in: query
+          name: date
+          schema: { type: string }
+      responses:
+        "200": { description: Meals, totals, and the day's target }
+    post:
+      responses:
+        "201": { description: Created meal }
+  /food/{id}:
+    patch:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Updated meal }
+    delete:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Deleted }
+  /body:
+    get:
+      responses:
+        "200": { description: Measures and profile }
+    post:
+      responses:
+        "201": { description: Created measure }
+  /progress:
+    get:
+      responses:
+        "200": { description: Adherence, weekly km, trends }
+  /import:
+    post:
+      responses:
+        "200": { description: Counts of rows applied }
+  /export:
+    get:
+      parameters:
+        - in: query
+          name: dataset
+          schema: { type: string, enum: [plan, activities, daily, food, body, all] }
+        - in: query
+          name: format
+          schema: { type: string, enum: [csv, json] }
+      responses:
+        "200": { description: CSV or JSON }
+components:
+  schemas:
+    ActivityInput:
+      type: object
+      required: [date, kind, name]
+      properties:
+        date: { type: string }
+        kind: { type: string, enum: [run, gym, ride, hike, other] }
+        name: { type: string }
+        durationMin: { type: number, nullable: true }
+        distanceKm: { type: number, nullable: true }
+        pace: { type: string, description: "m:ss per km" }
+        avgHr: { type: number, nullable: true }
+        maxHr: { type: number, nullable: true }
+        trainingEffectAerobic: { type: number, nullable: true }
+        trainingEffectAnaerobic: { type: number, nullable: true }
+        trainingLoad: { type: number, nullable: true }
+        notes: { type: string, nullable: true }
+        externalKey: { type: string, nullable: true }
+    DailyInput:
+      type: object
+      properties:
+        readiness: { type: number, nullable: true }
+        hrv: { type: number, nullable: true }
+        sleepHours: { type: number, nullable: true }
+        sleepScore: { type: number, nullable: true }
+        restingHr: { type: number, nullable: true }
+        acuteLoad: { type: number, nullable: true }
+        weightKg: { type: number, nullable: true }
+        bodyFatPct: { type: number, nullable: true }
+        adherence: { type: string, nullable: true }
+        coachNote: { type: string, nullable: true }

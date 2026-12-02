@@ -1,0 +1,117 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { PlanSheet } from "@/components/plan-sheet";
+import { ErrorBlock, LoadingBlock } from "@/components/states";
+import { api, readCache, saveCache } from "@/lib/client";
+import { formatShortDate, formatWeekdayShort } from "@/lib/dates";
+import { WEEK_THEMES } from "@/lib/plan-data";
+import type { PlanDay, Profile } from "@/lib/types";
+
+type PlanResponse = {
+  today: string;
+  countdownDays: number;
+  raceDate: string;
+  profile: Profile;
+  weeks: { week: number; start: string; end: string; days: PlanDay[] }[];
+};
+
+export default function PlanPage() {
+  const [data, setData] = useState<PlanResponse | null>(null);
+  const [week, setWeek] = useState(1);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [offline, setOffline] = useState(false);
+  const [editing, setEditing] = useState<PlanDay | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const payload = await api<PlanResponse>("/api/v1/plan");
+      setData(payload);
+      saveCache("b2b-plan", payload);
+      const current = payload.weeks.find((item) => payload.today >= item.start && payload.today <= item.end);
+      setWeek(current?.week ?? 1);
+      setOffline(false);
+      setError(null);
+    } catch (err) {
+      const cached = readCache<PlanResponse>("b2b-plan");
+      if (cached) {
+        setData(cached);
+        setOffline(true);
+        setError(null);
+      } else {
+        setError(err instanceof Error ? err.message : "Could not load the plan");
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (loading && !data) return <LoadingBlock label="Loading the plan" />;
+  if (!data && error) return <ErrorBlock message={error} onRetry={load} />;
+  if (!data) return null;
+  const selected = data.weeks.find((item) => item.week === week) ?? data.weeks[0];
+  const km = selected.days.reduce((sum, day) => sum + (day.km ?? 0), 0);
+
+  return (
+    <div className="grid gap-4">
+      <header>
+        <p className="text-sm text-muted-foreground">{data.profile.raceName}</p>
+        <h1 className="font-heading text-4xl leading-none">Eight weeks</h1>
+        <p className="mt-2 text-sm">
+          {data.countdownDays} days to {formatShortDate(data.raceDate)} · {data.profile.raceStart} · {data.profile.raceBatch}
+        </p>
+        {offline ? <p className="mt-1 text-sm text-hr">Offline. This is the saved plan.</p> : null}
+      </header>
+      <div className="grid grid-cols-8 gap-1">
+        {data.weeks.map((item) => (
+          <Button key={item.week} className="px-0" variant={item.week === week ? "default" : "outline"} onClick={() => setWeek(item.week)}>
+            {item.week}
+          </Button>
+        ))}
+      </div>
+      <div>
+        <h2 className="font-heading text-2xl">{WEEK_THEMES[week - 1]}</h2>
+        <p className="text-sm text-muted-foreground">
+          {formatShortDate(selected.start)} – {formatShortDate(selected.end)} · {km.toFixed(1)} km planned
+        </p>
+      </div>
+      <ul className="grid gap-2">
+        {selected.days.map((day) => {
+          const isToday = day.date === data.today;
+          return (
+            <li key={day.date}>
+              <button
+                className={`w-full rounded-2xl bg-card p-3 text-left ring-1 ${isToday ? "ring-primary" : "ring-foreground/10"}`}
+                onClick={() => setEditing(day)}
+              >
+                <div className="flex items-baseline justify-between gap-3">
+                  <p className="text-sm text-muted-foreground">
+                    {formatWeekdayShort(day.date)} {formatShortDate(day.date)}
+                    {day.startTime ? ` · ${day.startTime}` : ""}
+                  </p>
+                  <Badge variant={day.status === "planned" ? "outline" : day.status === "skipped" ? "destructive" : "secondary"}>
+                    {day.status}
+                  </Badge>
+                </div>
+                <p className="mt-1 font-medium">{day.title}</p>
+                <p className="text-sm text-muted-foreground">
+                  {day.km != null ? `${day.km} km` : day.durationMin ? `${day.durationMin} min` : "No load"}
+                  {day.targetHr ? ` · ${day.targetHr}` : ""}
+                </p>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <PlanSheet day={editing} open={Boolean(editing)} onOpenChange={(open) => !open && setEditing(null)} onSaved={load} />
+    </div>
+  );
+}

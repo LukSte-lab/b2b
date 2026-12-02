@@ -1,0 +1,409 @@
+import fs from "fs";
+import path from "path";
+import Database from "better-sqlite3";
+import { ATHLETE } from "./athlete";
+import { benchmarkSeed } from "./benchmarks";
+import { buildPlan } from "./plan";
+import type {
+  Activity,
+  ActivityKind,
+  Benchmark,
+  BodyMeasure,
+  Confidence,
+  DailyLog,
+  DayType,
+  FoodLog,
+  MealType,
+  PlanDay,
+  PlanStatus,
+  SessionType,
+} from "./types";
+
+export type DB = Database.Database;
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS profile (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  json TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS plan_days (
+  date TEXT PRIMARY KEY,
+  week INTEGER NOT NULL,
+  weekday TEXT NOT NULL,
+  session_type TEXT NOT NULL,
+  title TEXT NOT NULL,
+  detail TEXT NOT NULL,
+  km REAL,
+  target_hr TEXT,
+  duration_min REAL,
+  start_time TEXT NOT NULL,
+  kcal INTEGER NOT NULL,
+  carbs_g INTEGER NOT NULL,
+  carbs_min INTEGER NOT NULL,
+  carbs_max INTEGER NOT NULL,
+  protein_g INTEGER NOT NULL,
+  fat_g INTEGER NOT NULL,
+  fuelling TEXT NOT NULL,
+  day_type TEXT NOT NULL,
+  status TEXT NOT NULL,
+  swap_note TEXT,
+  edited INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS activities (
+  id TEXT PRIMARY KEY,
+  date TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  name TEXT NOT NULL,
+  duration_min REAL,
+  distance_km REAL,
+  pace_sec_per_km REAL,
+  avg_hr INTEGER,
+  max_hr INTEGER,
+  te_aerobic REAL,
+  te_anaerobic REAL,
+  training_load REAL,
+  notes TEXT,
+  source TEXT NOT NULL,
+  external_key TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS daily_logs (
+  date TEXT PRIMARY KEY,
+  readiness INTEGER,
+  hrv REAL,
+  sleep_hours REAL,
+  sleep_score INTEGER,
+  resting_hr INTEGER,
+  acute_load REAL,
+  weight_kg REAL,
+  body_fat_pct REAL,
+  adherence TEXT,
+  coach_note TEXT,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS food_logs (
+  id TEXT PRIMARY KEY,
+  date TEXT NOT NULL,
+  time TEXT NOT NULL,
+  meal_type TEXT NOT NULL,
+  foods TEXT NOT NULL,
+  portions TEXT,
+  kcal REAL NOT NULL,
+  protein_g REAL NOT NULL,
+  carbs_g REAL NOT NULL,
+  fat_g REAL NOT NULL,
+  confidence TEXT NOT NULL,
+  note TEXT,
+  photo_id TEXT,
+  external_key TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS body_measures (
+  id TEXT PRIMARY KEY,
+  date TEXT NOT NULL,
+  weight_kg REAL,
+  body_fat_pct REAL,
+  waist_cm REAL,
+  chest_cm REAL,
+  hips_cm REAL,
+  arms_cm REAL,
+  thigh_cm REAL,
+  resting_hr INTEGER,
+  note TEXT,
+  external_key TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS photos (
+  id TEXT PRIMARY KEY,
+  mime TEXT NOT NULL,
+  bytes BLOB NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS benchmarks (
+  key TEXT PRIMARY KEY,
+  label TEXT NOT NULL,
+  value TEXT NOT NULL,
+  group_name TEXT NOT NULL,
+  sort_order INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS activities_date ON activities(date);
+CREATE INDEX IF NOT EXISTS food_date ON food_logs(date);
+CREATE INDEX IF NOT EXISTS body_date ON body_measures(date);
+CREATE UNIQUE INDEX IF NOT EXISTS activities_ext ON activities(external_key);
+CREATE UNIQUE INDEX IF NOT EXISTS food_ext ON food_logs(external_key);
+CREATE UNIQUE INDEX IF NOT EXISTS body_ext ON body_measures(external_key);
+`;
+
+export type PlanRow = {
+  date: string;
+  week: number;
+  weekday: string;
+  session_type: SessionType;
+  title: string;
+  detail: string;
+  km: number | null;
+  target_hr: string | null;
+  duration_min: number | null;
+  start_time: string;
+  kcal: number;
+  carbs_g: number;
+  carbs_min: number;
+  carbs_max: number;
+  protein_g: number;
+  fat_g: number;
+  fuelling: string;
+  day_type: DayType;
+  status: PlanStatus;
+  swap_note: string | null;
+  edited: number;
+};
+
+export function planFromRow(row: PlanRow): PlanDay {
+  return {
+    date: row.date,
+    week: row.week,
+    weekday: row.weekday,
+    sessionType: row.session_type,
+    title: row.title,
+    detail: row.detail,
+    km: row.km,
+    targetHr: row.target_hr,
+    durationMin: row.duration_min,
+    startTime: row.start_time,
+    kcal: row.kcal,
+    carbsG: row.carbs_g,
+    carbsMin: row.carbs_min,
+    carbsMax: row.carbs_max,
+    proteinG: row.protein_g,
+    fatG: row.fat_g,
+    fuelling: row.fuelling,
+    dayType: row.day_type,
+    status: row.status,
+    swapNote: row.swap_note,
+    edited: Boolean(row.edited),
+  };
+}
+
+type ActivityRow = {
+  id: string;
+  date: string;
+  kind: ActivityKind;
+  name: string;
+  duration_min: number | null;
+  distance_km: number | null;
+  pace_sec_per_km: number | null;
+  avg_hr: number | null;
+  max_hr: number | null;
+  te_aerobic: number | null;
+  te_anaerobic: number | null;
+  training_load: number | null;
+  notes: string | null;
+  source: string;
+  external_key: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export function activityFromRow(row: ActivityRow): Activity {
+  return {
+    id: row.id,
+    date: row.date,
+    kind: row.kind,
+    name: row.name,
+    durationMin: row.duration_min,
+    distanceKm: row.distance_km,
+    paceSecPerKm: row.pace_sec_per_km,
+    avgHr: row.avg_hr,
+    maxHr: row.max_hr,
+    trainingEffectAerobic: row.te_aerobic,
+    trainingEffectAnaerobic: row.te_anaerobic,
+    trainingLoad: row.training_load,
+    notes: row.notes,
+    source: row.source,
+    externalKey: row.external_key,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+type DailyRow = {
+  date: string;
+  readiness: number | null;
+  hrv: number | null;
+  sleep_hours: number | null;
+  sleep_score: number | null;
+  resting_hr: number | null;
+  acute_load: number | null;
+  weight_kg: number | null;
+  body_fat_pct: number | null;
+  adherence: string | null;
+  coach_note: string | null;
+  updated_at: string;
+};
+
+export function dailyFromRow(row: DailyRow): DailyLog {
+  return {
+    date: row.date,
+    readiness: row.readiness,
+    hrv: row.hrv,
+    sleepHours: row.sleep_hours,
+    sleepScore: row.sleep_score,
+    restingHr: row.resting_hr,
+    acuteLoad: row.acute_load,
+    weightKg: row.weight_kg,
+    bodyFatPct: row.body_fat_pct,
+    adherence: row.adherence,
+    coachNote: row.coach_note,
+    updatedAt: row.updated_at,
+  };
+}
+
+type FoodRow = {
+  id: string;
+  date: string;
+  time: string;
+  meal_type: MealType;
+  foods: string;
+  portions: string | null;
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  confidence: Confidence;
+  note: string | null;
+  photo_id: string | null;
+  external_key: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export function foodFromRow(row: FoodRow): FoodLog {
+  return {
+    id: row.id,
+    date: row.date,
+    time: row.time,
+    mealType: row.meal_type,
+    foods: row.foods,
+    portions: row.portions,
+    kcal: row.kcal,
+    proteinG: row.protein_g,
+    carbsG: row.carbs_g,
+    fatG: row.fat_g,
+    confidence: row.confidence,
+    note: row.note,
+    photoId: row.photo_id,
+    externalKey: row.external_key,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+type BodyRow = {
+  id: string;
+  date: string;
+  weight_kg: number | null;
+  body_fat_pct: number | null;
+  waist_cm: number | null;
+  chest_cm: number | null;
+  hips_cm: number | null;
+  arms_cm: number | null;
+  thigh_cm: number | null;
+  resting_hr: number | null;
+  note: string | null;
+  external_key: string | null;
+  created_at: string;
+};
+
+export function bodyFromRow(row: BodyRow): BodyMeasure {
+  return {
+    id: row.id,
+    date: row.date,
+    weightKg: row.weight_kg,
+    bodyFatPct: row.body_fat_pct,
+    waistCm: row.waist_cm,
+    chestCm: row.chest_cm,
+    hipsCm: row.hips_cm,
+    armsCm: row.arms_cm,
+    thighCm: row.thigh_cm,
+    restingHr: row.resting_hr,
+    note: row.note,
+    externalKey: row.external_key,
+    createdAt: row.created_at,
+  };
+}
+
+export function benchmarkFromRow(row: {
+  key: string;
+  label: string;
+  value: string;
+  group_name: string;
+  sort_order: number;
+}): Benchmark {
+  return {
+    key: row.key,
+    label: row.label,
+    value: row.value,
+    group: row.group_name,
+    sortOrder: row.sort_order,
+  };
+}
+
+function seed(db: DB) {
+  const count = db.prepare("SELECT COUNT(*) AS n FROM plan_days").get() as { n: number };
+  if (count.n > 0) return;
+  const insertPlan = db.prepare(`
+    INSERT INTO plan_days (
+      date, week, weekday, session_type, title, detail, km, target_hr, duration_min,
+      start_time, kcal, carbs_g, carbs_min, carbs_max, protein_g, fat_g, fuelling,
+      day_type, status, swap_note, edited
+    ) VALUES (
+      @date, @week, @weekday, @sessionType, @title, @detail, @km, @targetHr, @durationMin,
+      @startTime, @kcal, @carbsG, @carbsMin, @carbsMax, @proteinG, @fatG, @fuelling,
+      @dayType, @status, @swapNote, @edited
+    )
+  `);
+  const insertBench = db.prepare(`
+    INSERT INTO benchmarks (key, label, value, group_name, sort_order)
+    VALUES (@key, @label, @value, @group, @sortOrder)
+  `);
+  const tx = db.transaction(() => {
+    db.prepare("INSERT INTO profile (id, json) VALUES (1, ?)").run(JSON.stringify(ATHLETE));
+    for (const day of buildPlan()) {
+      insertPlan.run({ ...day, edited: day.edited ? 1 : 0 });
+    }
+    for (const bench of benchmarkSeed()) insertBench.run(bench);
+    db.prepare(`
+      INSERT INTO body_measures (
+        id, date, weight_kg, body_fat_pct, waist_cm, chest_cm, hips_cm, arms_cm, thigh_cm,
+        resting_hr, note, external_key, created_at
+      ) VALUES (
+        'seed-body-2026-12-01', '2026-12-01', 93.1, 31, NULL, NULL, NULL, NULL, NULL,
+        NULL, 'Opening measure for the block.', 'seed:body:2026-12-01', '2026-12-01T06:00:00.000Z'
+      )
+    `).run();
+  });
+  tx();
+}
+
+export function databasePath(): string {
+  return process.env.DATABASE_PATH || path.join(process.cwd(), "data", "training.db");
+}
+
+export function openDatabase(file: string): DB {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const db = new Database(file);
+  db.pragma("journal_mode = WAL");
+  db.pragma("foreign_keys = ON");
+  db.exec(SCHEMA);
+  seed(db);
+  return db;
+}
+
+let singleton: DB | null = null;
+
+export function getDb(): DB {
+  if (!singleton) singleton = openDatabase(databasePath());
+  return singleton;
+}
