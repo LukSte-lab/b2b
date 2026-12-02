@@ -100,7 +100,7 @@ function FuelInner() {
       {data.foods.length === 0 ? <EmptyLine>Nothing logged yet. The target still stands.</EmptyLine> : null}
       <ul className="grid gap-2">
         {data.foods.map((meal) => (
-          <li key={meal.id} className="rounded-2xl bg-card p-3 ring-1 ring-foreground/10">
+          <li key={meal.id} className="rounded-2xl bg-card p-3 ring-1 ring-border">
             <p className="text-xs text-muted-foreground uppercase">
               {meal.time} · {MEAL_LABELS[meal.mealType]} · {meal.confidence} confidence
             </p>

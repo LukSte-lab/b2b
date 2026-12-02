@@ -10,7 +10,7 @@ export function WeekBars({ weeks }: { weeks: WeekKm[] }) {
           <div key={week.week} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
             <div className="flex h-full w-full items-end justify-center gap-0.5">
               <div
-                className="w-2 rounded-sm bg-muted-foreground/35"
+                className="w-2 rounded-sm bg-blue-200 dark:bg-blue-800"
                 style={{ height: `${Math.max(4, (week.plannedKm / max) * 100)}%` }}
                 title={`Planned ${week.plannedKm} km`}
               />
@@ -26,7 +26,7 @@ export function WeekBars({ weeks }: { weeks: WeekKm[] }) {
       </div>
       <p className="mt-2 flex gap-3 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1">
-          <i className="inline-block size-2 rounded-sm bg-muted-foreground/35" /> Planned
+          <i className="inline-block size-2 rounded-sm bg-blue-200 dark:bg-blue-800" /> Planned
         </span>
         <span className="inline-flex items-center gap-1">
           <i className="inline-block size-2 rounded-sm bg-primary" /> Run
@@ -44,7 +44,7 @@ export function NutritionBars({ weeks }: { weeks: NutritionWeek[] }) {
           <div key={week.week} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
             <div className="flex h-full w-full items-end justify-center">
               <div
-                className={`w-3 rounded-sm ${week.days === 0 ? "bg-muted" : week.pct >= 100 ? "bg-blue-600" : "bg-amber-500"}`}
+                className={`w-3 rounded-sm ${week.days === 0 ? "bg-blue-100 dark:bg-blue-900/50" : "bg-blue-600 dark:bg-blue-500"}`}
                 style={{ height: `${Math.max(week.days ? 4 : 0, week.pct)}%` }}
                 title={`Week ${week.week}: ${week.onTarget} of ${week.days} days`}
               />

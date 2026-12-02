@@ -192,7 +192,7 @@ function LogInner() {
         <p className="text-center text-sm">{formatLongDate(date)}</p>
         <Button variant="outline" onClick={() => load(addDays(date, 1))}>Next</Button>
       </div>
-      <section className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+      <section className="rounded-2xl bg-card p-4 ring-1 ring-border">
         <p className="text-xs tracking-wide text-muted-foreground uppercase">Planned</p>
         <p className="mt-1 font-medium">{data.plan.title}</p>
         <p className="text-sm text-muted-foreground">
@@ -209,7 +209,7 @@ function LogInner() {
         </div>
         {data.activities.length === 0 ? <EmptyLine>No activity logged for this day.</EmptyLine> : null}
         {data.activities.map((activity) => (
-          <article key={activity.id} className="rounded-2xl bg-card p-3 ring-1 ring-foreground/10">
+          <article key={activity.id} className="rounded-2xl bg-card p-3 ring-1 ring-border">
             <p className="text-xs text-muted-foreground uppercase">{activity.kind}</p>
             <p className="font-medium">{activity.name}</p>
             <p className="text-sm text-muted-foreground">
@@ -229,7 +229,7 @@ function LogInner() {
           </article>
         ))}
       </section>
-      <section className="grid gap-3 rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+      <section className="grid gap-3 rounded-2xl bg-card p-4 ring-1 ring-border">
         <h2 className="font-heading text-2xl">Recovery</h2>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Readiness" value={recovery.readiness} onChange={(value) => setRecovery({ ...recovery, readiness: value })} />

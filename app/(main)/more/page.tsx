@@ -48,7 +48,7 @@ export default function MorePage() {
         <p className="text-sm text-muted-foreground">Slobodan Eric</p>
         <h1 className="font-heading text-4xl leading-none">More</h1>
       </header>
-      <section className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+      <section className="rounded-2xl bg-card p-4 ring-1 ring-border">
         <h2 className="font-heading text-xl">Garmin</h2>
         <p className="mt-2 mb-3 text-sm text-muted-foreground">
           Pulls the latest activities and yesterday’s and today’s recovery. On Cloudflare the phone walks one day at a time until it catches up.
@@ -56,16 +56,16 @@ export default function MorePage() {
         <GarminSync />
       </section>
       <div className="grid grid-cols-2 gap-3">
-        <Link href="/body" className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+        <Link href="/body" className="rounded-2xl bg-card p-4 ring-1 ring-border">
           <p className="font-heading text-2xl">Body</p>
           <p className="text-sm text-muted-foreground">Weight, fat, tape</p>
         </Link>
-        <Link href="/progress" className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+        <Link href="/progress" className="rounded-2xl bg-card p-4 ring-1 ring-border">
           <p className="font-heading text-2xl">Progress</p>
           <p className="text-sm text-muted-foreground">Kilometres and trends</p>
         </Link>
       </div>
-      <section className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+      <section className="rounded-2xl bg-card p-4 ring-1 ring-border">
         <h2 className="font-heading text-xl">Export</h2>
         <div className="mt-3 flex flex-wrap gap-2">
           {["plan", "activities", "daily", "food", "body"].map((dataset) => (
@@ -96,7 +96,7 @@ export default function MorePage() {
           <h2 className="mb-2 font-heading text-xl">{group}</h2>
           <dl className="grid gap-2">
             {items.map((item) => (
-              <div key={item.key} className="rounded-2xl bg-card px-3 py-2 ring-1 ring-foreground/10">
+              <div key={item.key} className="rounded-2xl bg-card px-3 py-2 ring-1 ring-border">
                 <dt className="text-xs text-muted-foreground">{item.label}</dt>
                 <dd className="text-sm">{item.value}</dd>
               </div>

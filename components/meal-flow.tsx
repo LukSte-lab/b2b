@@ -228,7 +228,7 @@ export function MealFlow({
       style={{ top: box?.top ?? 0, height: box ? `${box.height}px` : "100dvh" }}
     >
       <div className="mx-auto flex h-full w-full max-w-lg min-h-0 flex-col">
-        <header className="flex items-center gap-1 border-b border-border px-2 pt-[max(0.25rem,env(safe-area-inset-top))] pb-1">
+        <header className="chrome flex items-center gap-1 border-b px-2 pt-[max(0.25rem,env(safe-area-inset-top))] pb-1">
           <button
             type="button"
             onClick={canBack ? () => setStep("capture") : onClose}
@@ -308,7 +308,7 @@ export function MealFlow({
           ) : (
             <div className="grid gap-4">
               {estimate ? (
-                <section className="rounded-2xl bg-card p-3 ring-1 ring-foreground/10">
+                <section className="rounded-2xl bg-card p-3 ring-1 ring-border">
                   <p className="text-xs text-muted-foreground uppercase">AI estimate · {estimate.confidence} confidence</p>
                   <ul className="mt-2 grid gap-1.5">
                     {estimate.items.map((item, i) => (
@@ -381,7 +381,7 @@ export function MealFlow({
           )}
         </div>
 
-        <footer className="grid grid-cols-2 gap-3 border-t border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <footer className="chrome grid grid-cols-2 gap-3 border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <Button variant="outline" className="h-12 text-base" onClick={onClose} disabled={busy === "save"}>
             Cancel
           </Button>
@@ -421,7 +421,7 @@ function PickButton({
 }) {
   return (
     <label
-      className={`flex min-h-24 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl bg-card px-3 text-base font-medium ring-1 ring-foreground/10 active:bg-muted ${disabled ? "pointer-events-none opacity-50" : ""}`}
+      className={`flex min-h-24 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl bg-card px-3 text-base font-medium ring-1 ring-border active:bg-muted ${disabled ? "pointer-events-none opacity-50" : ""}`}
     >
       {icon}
       {label}

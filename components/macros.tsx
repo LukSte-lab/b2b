@@ -19,8 +19,8 @@ function Meter({ label, value, target, unit }: { label: string; value: number; t
           </span>
         </span>
       </div>
-      <div className="h-2 overflow-hidden rounded-full bg-muted">
-        <div className={`h-full rounded-full ${on ? "bg-blue-600" : "bg-amber-500"}`} style={{ width: `${pct}%` }} />
+      <div className="h-2 overflow-hidden rounded-full bg-blue-100 dark:bg-blue-950/70">
+        <div className="h-full rounded-full bg-blue-600 dark:bg-blue-500" style={{ width: `${pct}%` }} />
       </div>
     </div>
   );
@@ -30,7 +30,7 @@ export function MacroCard({ plan, logged }: { plan: PlanDay; logged: MacroLogged
   const on = plateOnTarget(logged, plan);
   const carbs = carbsLabel(plan);
   return (
-    <section className={`rounded-2xl bg-card p-4 ring-1 ${on ? "ring-blue-600/70" : "ring-amber-500/80"}`}>
+    <section className="rounded-2xl bg-card p-4 ring-1 ring-border">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="font-heading text-xl">Plate</h2>
         <p className={`text-sm font-medium ${on ? "text-blue-700" : "text-amber-700"}`}>

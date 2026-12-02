@@ -53,7 +53,7 @@ export function GarminSync({ prominent = false, onSynced }: { prominent?: boolea
       {syncing && progress ? (
         <div>
           <p className="text-sm text-muted-foreground">{note ?? "Syncing Garmin…"}</p>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-blue-100 dark:bg-blue-950/70">
             <div className="h-full bg-primary" style={{ width: `${percent}%` }} />
           </div>
         </div>

@@ -12,7 +12,7 @@ export function LoadingBlock({ label = "Loading" }: { label?: string }) {
 
 export function ErrorBlock({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <div className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+    <div className="rounded-2xl bg-card p-4 ring-1 ring-border">
       <p className="font-heading text-xl">Could not load this</p>
       <p className="mt-2 text-sm text-muted-foreground">{message}</p>
       <Button className="mt-4" onClick={onRetry}>

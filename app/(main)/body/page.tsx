@@ -102,30 +102,30 @@ export default function BodyPage() {
         </p>
       </header>
       <section className="grid grid-cols-2 gap-2">
-        <div className="rounded-2xl bg-card p-3 ring-1 ring-foreground/10">
+        <div className="rounded-2xl bg-card p-3 ring-1 ring-border">
           <p className="text-xs text-muted-foreground">Weight</p>
           <p className="num font-heading text-3xl">{latestWeight?.weightKg ?? "—"}</p>
           <p className="text-xs text-muted-foreground">from {profile.startWeightKg} kg</p>
         </div>
-        <div className="rounded-2xl bg-card p-3 ring-1 ring-foreground/10">
+        <div className="rounded-2xl bg-card p-3 ring-1 ring-border">
           <p className="text-xs text-muted-foreground">Body fat</p>
           <p className="num font-heading text-3xl">{latestFat?.bodyFatPct ?? "—"}%</p>
           <p className="text-xs text-muted-foreground">from {profile.startBodyFat}%</p>
         </div>
       </section>
-      <section className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+      <section className="rounded-2xl bg-card p-4 ring-1 ring-border">
         <h2 className="font-heading text-xl">Weight</h2>
         <Trend points={weightPoints} unit=" kg" low={profile.targetWeightLow} high={profile.targetWeightHigh} />
       </section>
-      <section className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+      <section className="rounded-2xl bg-card p-4 ring-1 ring-border">
         <h2 className="font-heading text-xl">Body fat</h2>
         <Trend points={fatPoints} unit="%" low={profile.targetBfLow} high={profile.targetBfHigh} />
       </section>
-      <section className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+      <section className="rounded-2xl bg-card p-4 ring-1 ring-border">
         <h2 className="font-heading text-xl">Resting heart rate</h2>
         <Trend points={hrPoints} unit=" bpm" />
       </section>
-      <section className="grid gap-3 rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+      <section className="grid gap-3 rounded-2xl bg-card p-4 ring-1 ring-border">
         <h2 className="font-heading text-2xl">Log a measure</h2>
         {message ? <p className="text-sm text-primary">{message}</p> : null}
         <div className="grid gap-1.5">
@@ -150,7 +150,7 @@ export default function BodyPage() {
       </section>
       <ul className="grid gap-2">
         {[...data.measures].reverse().map((item) => (
-          <li key={item.id} className="rounded-2xl bg-card p-3 text-sm ring-1 ring-foreground/10">
+          <li key={item.id} className="rounded-2xl bg-card p-3 text-sm ring-1 ring-border">
             <p className="font-medium">{formatShortDate(item.date)}</p>
             <p className="text-muted-foreground">
               {item.weightKg != null ? `${item.weightKg} kg` : ""}

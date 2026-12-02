@@ -41,7 +41,7 @@ export default function ProgressPage() {
         <p className="text-sm text-muted-foreground">Through today, Dubai time</p>
         <h1 className="font-heading text-4xl leading-none">Progress</h1>
       </header>
-      <section className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+      <section className="rounded-2xl bg-card p-4 ring-1 ring-border">
         <p className="text-sm text-muted-foreground">Adherence</p>
         <p className="num font-heading text-5xl">{data.adherence.pct}%</p>
         <p className="text-sm text-muted-foreground">
@@ -57,7 +57,7 @@ export default function ProgressPage() {
           </ul>
         ) : null}
       </section>
-      <section className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+      <section className="rounded-2xl bg-card p-4 ring-1 ring-border">
         <h2 className="font-heading text-xl">Plate adherence</h2>
         <p className="mb-3 text-sm text-muted-foreground">
           Week {data.nutrition.find((week) => week.days > 0)?.week ?? 1}:{" "}
@@ -66,14 +66,14 @@ export default function ProgressPage() {
         </p>
         <NutritionBars weeks={data.nutrition} />
       </section>
-      <section className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+      <section className="rounded-2xl bg-card p-4 ring-1 ring-border">
         <h2 className="font-heading text-xl">Weekly kilometres</h2>
         <p className="mb-3 text-sm text-muted-foreground">
           {actual.toFixed(1)} km run of {planned.toFixed(1)} km planned
         </p>
         <WeekBars weeks={data.weeks} />
       </section>
-      <section className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+      <section className="rounded-2xl bg-card p-4 ring-1 ring-border">
         <h2 className="font-heading text-xl">Long-run build</h2>
         <ul className="mt-3 grid gap-2">
           {data.longRuns.map((run) => (
@@ -90,19 +90,19 @@ export default function ProgressPage() {
           ))}
         </ul>
       </section>
-      <section className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+      <section className="rounded-2xl bg-card p-4 ring-1 ring-border">
         <h2 className="font-heading text-xl">Weight vs aim</h2>
         <Trend points={data.weight} unit=" kg" low={data.targets.weightLow} high={data.targets.weightHigh} />
       </section>
-      <section className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+      <section className="rounded-2xl bg-card p-4 ring-1 ring-border">
         <h2 className="font-heading text-xl">Readiness</h2>
         <Trend points={data.readiness} unit="" />
       </section>
-      <section className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+      <section className="rounded-2xl bg-card p-4 ring-1 ring-border">
         <h2 className="font-heading text-xl">HRV</h2>
         <Trend points={data.hrv} unit=" ms" />
       </section>
-      <section className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+      <section className="rounded-2xl bg-card p-4 ring-1 ring-border">
         <h2 className="font-heading text-xl">Sleep</h2>
         <Trend points={data.sleep} unit=" h" />
       </section>

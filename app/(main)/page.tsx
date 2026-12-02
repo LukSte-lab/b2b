@@ -121,7 +121,7 @@ export default function TodayPage() {
         </Button>
       </div>
 
-      <article className={`rounded-2xl bg-card p-4 ring-1 ${plan.sessionType === "race" ? "ring-primary" : "ring-foreground/10"}`}>
+      <article className={`rounded-2xl bg-card p-4 ring-1 ${plan.sessionType === "race" ? "ring-primary" : "ring-border"}`}>
         <p className="text-sm text-muted-foreground">
           {plan.startTime || "Rest"} · {DAY_TYPE_LABELS[plan.dayType]}
         </p>
@@ -163,7 +163,7 @@ export default function TodayPage() {
         </Link>
       </p>
 
-      <section className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+      <section className="rounded-2xl bg-card p-4 ring-1 ring-border">
         <div className="flex items-baseline justify-between">
           <h2 className="font-heading text-xl">Recovery</h2>
           <Link href={`/log?date=${date}`} className="text-sm text-primary">
@@ -180,7 +180,7 @@ export default function TodayPage() {
       </section>
 
       {data.activities.length ? (
-        <section className="rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+        <section className="rounded-2xl bg-card p-4 ring-1 ring-border">
           <h2 className="font-heading text-xl">Logged</h2>
           <ul className="mt-2 grid gap-2">
             {data.activities.map((activity) => (

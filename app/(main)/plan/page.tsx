@@ -90,7 +90,7 @@ export default function PlanPage() {
           return (
             <li key={day.date}>
               <button
-                className={`w-full rounded-2xl bg-card p-3 text-left ring-1 ${isToday ? "ring-primary" : "ring-foreground/10"}`}
+                className={`w-full rounded-2xl bg-card p-3 text-left ring-1 ${isToday ? "ring-primary" : "ring-border"}`}
                 onClick={() => setEditing(day)}
               >
                 <div className="flex items-baseline justify-between gap-3">

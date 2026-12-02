@@ -24,7 +24,7 @@ export function Shell({ children }: { children: ReactNode }) {
     <div className="mx-auto min-h-dvh w-full max-w-lg">
       <main className={cn("safe-pb px-4", subTitle ? "pt-0" : "pt-[max(0.75rem,env(safe-area-inset-top))]")}>
         {subTitle ? (
-          <div className="sticky top-0 z-30 -mx-4 mb-3 border-b border-border bg-background/95 px-2 pt-[max(0.25rem,env(safe-area-inset-top))] backdrop-blur">
+          <div className="chrome sticky top-0 z-30 -mx-4 mb-3 border-b px-2 pt-[max(0.25rem,env(safe-area-inset-top))] backdrop-blur">
             <Link
               href="/more"
               aria-label="Back to More"
@@ -38,7 +38,7 @@ export function Shell({ children }: { children: ReactNode }) {
         ) : null}
         {children}
       </main>
-      <nav className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-lg border-t border-border bg-background/95 backdrop-blur">
+      <nav className="chrome fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-lg border-t backdrop-blur">
         <ul className="grid grid-cols-5 px-1 pb-[env(safe-area-inset-bottom)]">
           {ITEMS.map((item) => {
             const active =
