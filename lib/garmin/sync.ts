@@ -10,10 +10,11 @@ import {
   updatePlanDay,
 } from "../repo";
 import type { Activity, ActivityKind } from "../types";
+import { GARMIN_HISTORY_START } from "./slice";
 import { kindFromTypeKey, paceFromSpeed, type GarminClient, type GarminPull, type SyncResult } from "./types";
 import { judgePlanStatus } from "./match";
 
-const HISTORY_START = "2026-11-22";
+const HISTORY_START = GARMIN_HISTORY_START;
 
 export function syncWindow(today: string, lastSuccessAt: string | null): { since: string; wellnessDates: string[] } {
   const since = lastSuccessAt ? addDays(today, -3) : HISTORY_START;
@@ -119,6 +120,11 @@ export async function readSyncStatus(db: DB) {
       }
     | undefined;
   const token = (await db.prepare("SELECT id FROM garmin_tokens WHERE id = 1").get()) as { id: number } | undefined;
+  const cursor = (await db.prepare("SELECT value FROM meta WHERE key = 'garmin-cursor'").get()) as { value: string } | undefined;
+  const today = dubaiToday();
+  const yesterday = addDays(today, -1);
+  const refreshFrom = yesterday < GARMIN_HISTORY_START ? GARMIN_HISTORY_START : yesterday;
+  const syncedThrough = cursor?.value ?? null;
   return {
     configured: Boolean(token) || Boolean(process.env.GARMIN_EMAIL && process.env.GARMIN_PASSWORD),
     lastAttemptAt: row?.last_attempt_at ?? null,
@@ -126,6 +132,9 @@ export async function readSyncStatus(db: DB) {
     lastError: row?.last_error ?? null,
     summary: row?.summary ?? null,
     running: Boolean(row?.running),
+    caughtUp: Boolean(syncedThrough && syncedThrough >= refreshFrom),
+    syncedThrough,
+    today,
   };
 }
 
@@ -151,6 +160,13 @@ export async function writeSyncStatus(
     summary: patch.summary === undefined ? current.summary : patch.summary,
     running: patch.running ? 1 : 0,
   });
+}
+
+export async function markGarminCursor(db: DB, day: string) {
+  await db.prepare(
+    `INSERT INTO meta (key, value) VALUES ('garmin-cursor', ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+  ).run(day);
 }
 
 export async function runGarminSync(db: DB, client: GarminClient, today = dubaiToday()): Promise<SyncResult> {

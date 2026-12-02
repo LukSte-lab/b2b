@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { GarminSync } from "@/components/garmin-sync";
 import { Button } from "@/components/ui/button";
 import { MacroCard } from "@/components/macros";
 import { PlanSheet } from "@/components/plan-sheet";
@@ -105,6 +106,8 @@ export default function TodayPage() {
         <p className="mt-2 text-sm">{countdown}</p>
         {offline ? <p className="mt-1 text-sm text-hr">Offline. Showing the saved plan.</p> : null}
       </header>
+
+      <GarminSync prominent onSynced={() => load(date)} />
 
       <div className="flex items-center justify-between">
         <Button variant="outline" onClick={() => load(addDays(date, -1))}>

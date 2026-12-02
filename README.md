@@ -157,11 +157,13 @@ The committed plan is `fixtures/sheet-export.json` (his Google Sheet). A new dat
 
 ## Garmin sync
 
-On Cloudflare, a Cron Trigger (`0 * * * *`) runs the scheduled handler. It refreshes a saved Garmin OAuth token with `fetch` and reads connectapi. The first login cannot run on Workers: Garmin's sign-in page blocks a normal Worker `fetch`. Run `scripts/garmin_login.py` on your machine (it uses garminconnect and curl_cffi) and store the printed token in D1. Each cron run syncs one day, so it stays inside the Workers Free limits of 50 subrequests and 50 D1 queries. After it catches up, even hours refresh today and odd hours refresh yesterday.
+Sync Garmin on Today (and again on More) pulls on demand. There is no hourly job.
 
-On Fly, the container still runs `scripts/garmin_fetch.py` once an hour inside the process. That path can log in with the email and password, and it caches tokens on the volume.
+On Cloudflare each request is one day while the history from 22 November is still catching up. The phone calls again and shows how far it has got. The last call, and every later tap, refreshes yesterday and today: activities, sleep, HRV, readiness, resting heart rate, weight, and body fat. That stays inside the Workers Free limits of 50 subrequests and 50 D1 queries. The Worker refreshes a saved OAuth token with `fetch`. It cannot do the first sign-in. Run `scripts/garmin_login.py` on your machine and store the token in D1.
 
-Both paths store activities under `garmin:<activity id>`. A row already imported from the sheet for the same day and sport is updated in place, not copied. A full match marks the plan day done. A gym-and-run day with only one of those, or a run well short of the planned distance, is marked partial. Swapped and skipped days are left alone. If Garmin asks for MFA, rate-limits the login, or rejects the token, More shows the error and the job waits for the next hour or for Sync now.
+On Fly, the same button runs `scripts/garmin_fetch.py` once. That path can log in with the email and password, and it caches tokens on the volume.
+
+Both paths store activities under `garmin:<activity id>`. A row already imported from the sheet for the same day and sport is updated in place, not copied. A full match marks the plan day done. A gym-and-run day with only one of those, or a run well short of the planned distance, is marked partial. Swapped and skipped days are left alone. If Garmin asks for MFA, rate-limits the login, or rejects the token, Today and More show the error. Approve the login at [sso.garmin.com](https://sso.garmin.com), then press Sync Garmin again.
 
 ## Deploy
 
@@ -182,7 +184,7 @@ fly apps create b2b-plan
 fly volume create b2b_data --size 1 --region dxb --app b2b-plan
 ```
 
-4. Set the secrets. Use your own values. They are not in the image and not in git. The two Garmin values are what the hourly sync logs in with. Leave them unset and the app still runs; More will say Garmin is not configured.
+4. Set the secrets. Use your own values. They are not in the image and not in git. The two Garmin values are what Sync Garmin logs in with. Leave them unset and the app still runs; the button reports that Garmin is not configured.
 
 ```bash
 fly secrets set \
@@ -194,15 +196,15 @@ fly secrets set \
   --app b2b-plan
 ```
 
-5. Deploy. The first boot creates `/data/training.db`, imports the sheet, and starts the hourly Garmin job inside the container. OAuth tokens are written to `/data/garmin` on the same volume, so later hours reuse the session. This is the Fly path. The Cloudflare path stores the token in D1 and uses a Cron Trigger instead of keeping a machine running.
+5. Deploy. The first boot creates `/data/training.db` and imports the sheet. OAuth tokens are written to `/data/garmin` on the volume the first time you press Sync Garmin. This is the Fly path. The Cloudflare path stores the token in D1 and syncs only when you press the button.
 
 ```bash
 fly deploy
 ```
 
-6. Open the URL Fly prints, `https://b2b-plan.fly.dev` unless you renamed the app. Sign in with `APP_PASSCODE`. More shows the last sync time, the last error, and **Sync now**.
+6. Open the URL Fly prints, `https://b2b-plan.fly.dev` unless you renamed the app. Sign in with `APP_PASSCODE`. Today has **Sync Garmin**, and More has the same button. Both show the last sync time and any error.
 
-The machine stays running (`min_machines_running = 1`) so the hourly job is inside the container and does not depend on an outside cron. That means a small always-on Fly bill. If Garmin asks for a verification code or blocks the login, the job records that on More and waits; it does not retry in a loop. Approve the login at [sso.garmin.com](https://sso.garmin.com), then press Sync now.
+The machine stays running (`min_machines_running = 1`) so the phone is not waiting on a cold start. Sync itself runs only when you press the button. If Garmin asks for a verification code or blocks the login, the button shows that and stops. Approve the login at [sso.garmin.com](https://sso.garmin.com), then press Sync Garmin again.
 
 Local Docker is the same container, still only on your machine until you publish it:
 

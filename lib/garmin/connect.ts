@@ -1,9 +1,8 @@
-import { addDays } from "../dates";
 import type { DB } from "../db";
+import { workerSyncSlice } from "./slice";
 import { applyGarminPull } from "./sync";
 import { GarminSyncError, type GarminActivity, type GarminClient, type GarminPull, type GarminWellness, type SyncResult } from "./types";
 
-const HISTORY_START = "2026-11-22";
 const CONNECT = "https://connectapi.garmin.com";
 const TOKEN_URL = "https://diauth.garmin.com/di-oauth2-service/oauth/token";
 
@@ -25,27 +24,6 @@ export type GarminTokens = {
   di_client_id: string;
   display_name?: string;
 };
-
-/**
- * One calendar day per cron run while catching up, then today and yesterday on
- * alternate hours. Workers Free allows 50 D1 queries and 50 subrequests per
- * invocation, which is not enough for the full history in one go.
- */
-export function workerSyncSlice(today: string, cursor: string | null, hour: number): {
-  since: string;
-  dates: string[];
-  nextCursor: string;
-} {
-  const backfilling = !cursor || cursor < today;
-  if (backfilling) {
-    const since = !cursor || cursor < HISTORY_START ? HISTORY_START : addDays(cursor, 1);
-    const day = since > today ? today : since;
-    return { since: day, dates: [day], nextCursor: day };
-  }
-  const day = hour % 2 === 0 ? today : addDays(today, -1);
-  const since = day < HISTORY_START ? HISTORY_START : day;
-  return { since, dates: [since], nextCursor: today };
-}
 
 export function num(value: unknown): number | null {
   if (value == null || value === "") return null;
@@ -162,7 +140,7 @@ export function tokensFromRefresh(current: GarminTokens, payload: { access_token
 }
 
 const LOGIN_HINT =
-  "Workers cannot sign in to Garmin. On your own machine run scripts/garmin_login.py, then load the token with scripts/garmin-token-sql.ts and wrangler d1 execute. The hourly job will refresh that token.";
+  "Workers cannot sign in to Garmin. On your own machine run scripts/garmin_login.py, then load the token with scripts/garmin-token-sql.ts and wrangler d1 execute. Sync Garmin refreshes that token.";
 
 export async function readGarminTokens(db: DB): Promise<GarminTokens | null> {
   const row = (await db.prepare("SELECT json FROM garmin_tokens WHERE id = 1").get()) as { json: string } | undefined;
@@ -351,9 +329,9 @@ export function connectGarminClient(db: DB): GarminClient {
   };
 }
 
-export async function pullWorkerSlice(db: DB, today: string, hour: number): Promise<SyncResult> {
+export async function pullWorkerSlice(db: DB, today: string): Promise<SyncResult> {
   const cursor = (await db.prepare("SELECT value FROM meta WHERE key = 'garmin-cursor'").get()) as { value: string } | undefined;
-  const slice = workerSyncSlice(today, cursor?.value ?? null, hour);
+  const slice = workerSyncSlice(today, cursor?.value ?? null);
   const result = await applyGarminPull(db, await connectGarminClient(db).pull(slice.since, slice.dates));
   await db.prepare(
     `INSERT INTO meta (key, value) VALUES ('garmin-cursor', ?)

@@ -52,6 +52,9 @@ export type SyncStatus = {
   lastError: string | null;
   summary: string | null;
   running: boolean;
+  caughtUp: boolean;
+  syncedThrough: string | null;
+  today: string;
 };
 
 export type SyncResult = {

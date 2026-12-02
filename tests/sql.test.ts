@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { expand, fromD1, type D1Like, type D1Prepared } from "../lib/sql";
 import { tokenInsertSql } from "../lib/garmin/token-sql";
-import { activityFromConnect, weightKg, workerSyncSlice } from "../lib/garmin/connect";
+import { activityFromConnect, weightKg } from "../lib/garmin/connect";
+import { syncCatchup, workerSyncSlice } from "../lib/garmin/slice";
 
 describe("sql binds", () => {
   it("turns named parameters into positional binds", () => {
@@ -44,19 +45,28 @@ describe("sql binds", () => {
 });
 
 describe("worker garmin slice", () => {
-  it("backfills one day at a time, then alternates today and yesterday", () => {
-    expect(workerSyncSlice("2026-12-02", null, 0)).toEqual({
+  it("backfills one day at a time, then refreshes yesterday and today together", () => {
+    expect(workerSyncSlice("2026-12-02", null)).toEqual({
       since: "2026-11-22",
       dates: ["2026-11-22"],
       nextCursor: "2026-11-22",
+      caughtUp: false,
     });
-    expect(workerSyncSlice("2026-12-02", "2026-11-22", 3)).toEqual({
+    expect(workerSyncSlice("2026-12-02", "2026-11-22")).toEqual({
       since: "2026-11-23",
       dates: ["2026-11-23"],
       nextCursor: "2026-11-23",
+      caughtUp: false,
     });
-    expect(workerSyncSlice("2026-12-02", "2026-12-02", 0).dates).toEqual(["2026-12-02"]);
-    expect(workerSyncSlice("2026-12-02", "2026-12-02", 1).dates).toEqual(["2026-12-01"]);
+    expect(workerSyncSlice("2026-12-02", "2026-11-30")).toEqual({
+      since: "2026-12-01",
+      dates: ["2026-12-01", "2026-12-02"],
+      nextCursor: "2026-12-02",
+      caughtUp: true,
+    });
+    expect(workerSyncSlice("2026-12-02", "2026-12-02").dates).toEqual(["2026-12-01", "2026-12-02"]);
+    expect(syncCatchup("2026-12-02", "2026-11-22")).toEqual({ done: 1, total: 11 });
+    expect(syncCatchup("2026-12-02", null)).toEqual({ done: 0, total: 11 });
   });
 
   it("maps a connect activity and stores weight in kilograms", () => {
