@@ -1,3 +1,4 @@
+import { listChecks } from "../checks-store";
 import { isIsoDate, daysBetween, dubaiToday } from "../dates";
 import { toCsv } from "../csv";
 import { parsePace } from "../format";
@@ -230,6 +231,7 @@ async function todayPayload(db: DB, date: string) {
     foods: await listFood(db, date),
     activities: await listActivities(db, date, date),
     daily: await getDaily(db, date),
+    checks: (await listChecks(db)).filter((c) => c.date === date),
   };
 }
 
@@ -344,6 +346,7 @@ export async function dispatch(db: DB, method: string, parts: string[], payload:
         raceDate: profile.raceDate,
         profile,
         weeks,
+        checks: await listChecks(db),
       });
     }
     if (method === "PATCH" && root === "plan" && id) {

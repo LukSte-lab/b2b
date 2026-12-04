@@ -35,6 +35,16 @@ function respond(result: DispatchResult) {
   return new NextResponse(body, { status: result.status, headers });
 }
 
+/** Write-back to the Google Sheet after a sync, when the Apps Script web app is configured. Never fails the sync. */
+async function pushSheetQuietly(db: Awaited<ReturnType<typeof boot>>) {
+  try {
+    const { pushToSheet, sheetConfigured } = await import("@/lib/sheet-writeback");
+    if (sheetConfigured()) await pushToSheet(db);
+  } catch {
+    /* stored in integration_status */
+  }
+}
+
 async function handle(req: Request, parts: string[]) {
   if (!authorize(req).ok) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -49,11 +59,49 @@ async function handle(req: Request, parts: string[]) {
       } catch {
         /* The status row stores the message for More. */
       }
+      const status = await readSyncStatus(db);
+      if (status.caughtUp && !status.lastError) await pushSheetQuietly(db);
+      return NextResponse.json(await readSyncStatus(db));
     }
     return NextResponse.json(await readSyncStatus(db));
   }
+  if (parts[0] === "lyfta-sync" && (req.method === "GET" || req.method === "POST")) {
+    const { readLyftaStatus, syncLyfta } = await import("@/lib/lyfta/sync");
+    const db = await boot();
+    if (req.method === "POST") {
+      const status = await syncLyfta(db);
+      if (status.configured && !status.lastError) await pushSheetQuietly(db);
+      return NextResponse.json(status);
+    }
+    return NextResponse.json(await readLyftaStatus(db));
+  }
+  if (parts[0] === "checks" && req.method === "GET") {
+    const { listChecks } = await import("@/lib/checks-store");
+    return NextResponse.json({ checks: await listChecks(await boot()) });
+  }
+  if (parts[0] === "checks" && parts[1] === "resolve" && req.method === "POST") {
+    const { resolveSuggestion, listChecks } = await import("@/lib/checks-store");
+    const db = await boot();
+    const body = (await readPayload(req)) as { date?: string; source?: string; action?: string };
+    if (!body?.date || !body.source || (body.action !== "accept" && body.action !== "dismiss")) {
+      return NextResponse.json({ error: "Send date, source and action (accept or dismiss)." }, { status: 400 });
+    }
+    try {
+      await resolveSuggestion(db, body.date, body.source, body.action);
+    } catch (error) {
+      return NextResponse.json({ error: error instanceof Error ? error.message : "Could not update." }, { status: 400 });
+    }
+    return NextResponse.json({ checks: await listChecks(db) });
+  }
+  if (parts[0] === "sheet-sync" && (req.method === "GET" || req.method === "POST")) {
+    const { readSheetStatus, pushToSheet } = await import("@/lib/sheet-writeback");
+    const db = await boot();
+    return NextResponse.json(req.method === "POST" ? await pushToSheet(db) : await readSheetStatus(db));
+  }
   const payload = req.method === "GET" || req.method === "DELETE" ? null : await readPayload(req);
-  const result = await dispatch(await boot(), req.method, parts, payload, new URL(req.url));
+  const db = await boot();
+  const result = await dispatch(db, req.method, parts, payload, new URL(req.url));
+  if (parts[0] === "food" && req.method !== "GET" && result.status < 300) await pushSheetQuietly(db);
   return respond(result);
 }
 

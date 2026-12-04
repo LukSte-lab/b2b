@@ -4,15 +4,13 @@ import type { DB } from "../db";
 import {
   createActivity,
   listActivities,
-  listPlan,
   mergeDaily,
   updateActivity,
-  updatePlanDay,
 } from "../repo";
 import type { Activity, ActivityKind } from "../types";
 import { GARMIN_HISTORY_START } from "./slice";
 import { kindFromTypeKey, paceFromSpeed, type GarminClient, type GarminPull, type SyncResult } from "./types";
-import { judgePlanStatus } from "./match";
+import { reconcilePlan } from "../checks-store";
 
 const HISTORY_START = GARMIN_HISTORY_START;
 
@@ -93,19 +91,10 @@ export async function applyGarminPull(db: DB, pull: GarminPull): Promise<SyncRes
     touched.add(day.date);
   }
 
-  const plan = await listPlan(db);
-  for (const date of touched) {
-    const planned = plan.find((day) => day.date === date);
-    if (!planned) continue;
-    const verdict = judgePlanStatus(planned, await listActivities(db, date, date));
-    if (verdict === "done") {
-      await updatePlanDay(db, date, { status: "done" });
-      result.markedDone += 1;
-    } else if (verdict === "partial") {
-      await updatePlanDay(db, date, { status: "partial" });
-      result.markedPartial += 1;
-    }
-  }
+  // Garmin no longer decides gym completion (that comes from Lyfta). The plan check
+  // compares runs/rides with the plan and writes verdicts plus plan status.
+  if (touched.size) await reconcilePlan(db);
+
   return result;
 }
 

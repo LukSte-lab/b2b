@@ -139,8 +139,9 @@ describe("garmin mapping", async () => {
         },
       ],
     });
-    expect((await getPlanDay(db, "2026-12-02"))?.status).toBe("partial");
-    expect(gymOnly.markedPartial).toBe(1);
+    // Garmin strength no longer decides gym completion; Lyfta does.
+    expect((await getPlanDay(db, "2026-12-02"))?.status).toBe("planned");
+    expect(gymOnly.markedPartial).toBe(0);
     expect((await listDaily(db)).find((row) => row.date === "2026-12-02")?.hrv).toBe(36);
     expect((await listBody(db)).filter((row) => row.date === "2026-12-02")).toHaveLength(1);
 
@@ -175,7 +176,8 @@ describe("garmin mapping", async () => {
         },
       ],
     });
-    expect((await getPlanDay(db, "2026-12-02"))?.status).toBe("done");
+    // Treadmill run done, but the gym part is only confirmed by Lyfta: partial.
+    expect((await getPlanDay(db, "2026-12-02"))?.status).toBe("partial");
     expect(await listActivities(db, "2026-12-02", "2026-12-02")).toHaveLength(2);
     expect((await listBody(db)).filter((row) => row.date === "2026-12-02")).toHaveLength(1);
     expect((await listBody(db)).find((row) => row.date === "2026-12-02")?.weightKg).toBe(92.7);

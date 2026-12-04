@@ -235,12 +235,19 @@ function isoDate(value: string): string | null {
   if (dmy) {
     return `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}`;
   }
+  // "Wed, 2 Dec 2026" is parsed by Date.parse in the *local* zone; read it back in the same zone.
+  const named = trimmed.match(/^(?:[A-Za-z]{3,9},?\s+)?(\d{1,2})\s+([A-Za-z]{3,9})\s+(\d{4})$/);
+  if (named) {
+    const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+    const month = months.indexOf(named[2].slice(0, 3).toLowerCase());
+    if (month >= 0) return `${named[3]}-${String(month + 1).padStart(2, "0")}-${named[1].padStart(2, "0")}`;
+  }
   const parsed = Date.parse(trimmed);
   if (!Number.isNaN(parsed) && /[a-z]/i.test(trimmed)) {
     const dt = new Date(parsed);
-    const y = dt.getUTCFullYear();
-    const m = String(dt.getUTCMonth() + 1).padStart(2, "0");
-    const d = String(dt.getUTCDate()).padStart(2, "0");
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, "0");
+    const d = String(dt.getDate()).padStart(2, "0");
     return `${y}-${m}-${d}`;
   }
   return null;

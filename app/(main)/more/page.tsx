@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { GarminSync } from "@/components/garmin-sync";
+import { LyftaSync } from "@/components/lyfta-sync";
 import { Button } from "@/components/ui/button";
 import { ErrorBlock, LoadingBlock } from "@/components/states";
 import { api } from "@/lib/client";
@@ -54,6 +55,13 @@ export default function MorePage() {
           Pulls the latest activities and yesterday’s and today’s recovery. On Cloudflare the phone walks one day at a time until it catches up.
         </p>
         <GarminSync />
+      </section>
+      <section className="rounded-2xl bg-card p-4 ring-1 ring-border">
+        <h2 className="font-heading text-xl">Lyfta</h2>
+        <p className="mt-2 mb-3 text-sm text-muted-foreground">
+          Pulls your gym workouts from Lyfta and compares them with the planned gym days. Garmin strength sessions are not used for gym.
+        </p>
+        <LyftaSync />
       </section>
       <div className="grid grid-cols-2 gap-3">
         <Link href="/body" className="rounded-2xl bg-card p-4 ring-1 ring-border">

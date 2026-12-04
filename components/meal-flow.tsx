@@ -92,7 +92,7 @@ export function MealFlow({
   onSaved: () => void | Promise<void>;
 }) {
   const box = useVisualViewport(open);
-  const [step, setStep] = useState<"capture" | "review">("capture");
+  const [step, setStep] = useState<"capture" | "text" | "review">("capture");
   const [form, setForm] = useState<Form>(BLANK);
   const [description, setDescription] = useState("");
   const [photo, setPhoto] = useState<{ blob: Blob; base64: string; url: string } | null>(null);
@@ -160,13 +160,16 @@ export function MealFlow({
   }
 
   async function runEstimate() {
-    if (!photo) return;
+    if (!photo && description.trim().length < 3) {
+      setError("Type what you ate first.");
+      return;
+    }
     setError(null);
     setBusy("estimate");
     try {
       const result = await api<Estimate>("/api/v1/estimate", {
         method: "POST",
-        body: JSON.stringify({ image: photo.base64, mime: "image/jpeg", description, mealType: form.mealType, date }),
+        body: JSON.stringify({ ...(photo ? { image: photo.base64, mime: "image/jpeg" } : {}), description, mealType: form.mealType, date }),
       });
       setEstimate(result);
       setForm((f) => ({
@@ -178,7 +181,7 @@ export function MealFlow({
         carbsG: String(result.totals.carbsG),
         fatG: String(result.totals.fatG),
         confidence: result.confidence,
-        note: `AI photo estimate${result.notes ? `: ${result.notes}` : ""}`.slice(0, 300),
+        note: `AI ${photo ? "photo" : "text"} estimate${result.notes ? `: ${result.notes}` : ""}`.slice(0, 300),
       }));
       setStep("review");
     } catch (err) {
@@ -217,7 +220,8 @@ export function MealFlow({
 
   const reviewing = step === "review";
   const canBack = reviewing && !meal;
-  const title = meal ? "Edit meal" : reviewing ? "Check the estimate" : "Add meal";
+  const typing = step === "text";
+  const title = meal ? "Edit meal" : reviewing ? (estimate ? "Check the estimate" : "Meal details") : typing ? "Type the meal" : "Add meal";
 
   return (
     <div
@@ -231,12 +235,12 @@ export function MealFlow({
         <header className="chrome flex items-center gap-1 border-b px-2 pt-[max(0.25rem,env(safe-area-inset-top))] pb-1">
           <button
             type="button"
-            onClick={canBack ? () => setStep("capture") : onClose}
-            aria-label={canBack ? "Back to photo" : "Close"}
+            onClick={canBack || typing ? () => setStep("capture") : onClose}
+            aria-label={canBack || typing ? "Back" : "Close"}
             className="inline-flex min-h-12 min-w-12 items-center gap-1 rounded-full pr-3 pl-2 text-base font-medium text-primary active:bg-muted"
           >
-            {canBack ? <ChevronLeft className="size-6" /> : <X className="size-6" />}
-            {canBack ? "Back" : "Close"}
+            {canBack || typing ? <ChevronLeft className="size-6" /> : <X className="size-6" />}
+            {canBack || typing ? "Back" : "Close"}
           </button>
           <h2 className="flex-1 pr-14 text-center font-heading text-xl leading-none">{title}</h2>
         </header>
@@ -248,7 +252,49 @@ export function MealFlow({
             </p>
           ) : null}
 
-          {!reviewing ? (
+          {typing ? (
+            <div className="grid gap-4">
+              <div className="grid gap-1.5">
+                <Label htmlFor="typed">What did you eat?</Label>
+                <Textarea
+                  id="typed"
+                  rows={6}
+                  autoFocus
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Large pizza with tuna, sweetcorn and mushrooms, 3 glasses of Prosecco"
+                  className="min-h-36 text-base"
+                />
+                <p className="text-sm text-muted-foreground">Add amounts if you know them (grams, pieces, glasses). Then tap Estimate.</p>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="grid gap-1.5">
+                  <Label htmlFor="mt3">Meal</Label>
+                  <select id="mt3" className={SELECT} value={form.mealType} onChange={(e) => set("mealType", e.target.value as MealType)}>
+                    {MEAL_TYPES.map((t) => (
+                      <option key={t} value={t}>
+                        {MEAL_LABELS[t]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="tm3">Time</Label>
+                  <Input id="tm3" type="time" className={FIELD} value={form.time} onChange={(e) => set("time", e.target.value)} />
+                </div>
+              </div>
+              <button
+                type="button"
+                className="min-h-12 text-center text-base text-primary underline-offset-4 active:underline"
+                onClick={() => {
+                  setError(null);
+                  setStep("review");
+                }}
+              >
+                Enter the numbers myself
+              </button>
+            </div>
+          ) : !reviewing ? (
             <div className="grid gap-4">
               <div className="grid grid-cols-2 gap-3">
                 <PickButton label="Take photo" capture icon={<Camera className="size-6" />} onFile={pick} disabled={busy !== null} />
@@ -299,7 +345,7 @@ export function MealFlow({
                 className="min-h-12 text-center text-base text-primary underline-offset-4 active:underline"
                 onClick={() => {
                   setError(null);
-                  setStep("review");
+                  setStep("text");
                 }}
               >
                 No photo? Type the meal in
@@ -390,7 +436,11 @@ export function MealFlow({
               {busy === "save" ? "Saving…" : "Save meal"}
             </Button>
           ) : (
-            <Button className="h-12 text-base" onClick={runEstimate} disabled={!photo || busy !== null}>
+            <Button
+              className="h-12 text-base"
+              onClick={runEstimate}
+              disabled={busy !== null || (!photo && description.trim().length < 3)}
+            >
               {busy === "estimate" ? (
                 <>
                   <Loader2 className="size-4 animate-spin" /> Estimating…

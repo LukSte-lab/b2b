@@ -220,3 +220,16 @@ export const MEAL_LABELS: Record<MealType, string> = {
   during: "During",
   "post-session": "Post-session",
 };
+
+export type StoredCheck = {
+  date: string;
+  source: "garmin" | "lyfta";
+  verdict: "done" | "partial" | "swapped" | "missed";
+  reason: string;
+  suggestion: string | null;
+  suggestionKind: string | null;
+  suggestionTarget: string | null;
+  suggestionState: string | null;
+  updatedAt: string;
+};
+

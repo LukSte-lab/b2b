@@ -4,12 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PlanSheet } from "@/components/plan-sheet";
+import { PlanCheckCard, PlanCheckLines } from "@/components/plan-check";
 import { ErrorBlock, LoadingBlock } from "@/components/states";
 import { api, readCache, saveCache } from "@/lib/client";
 import { formatShortDate, formatWeekdayShort } from "@/lib/dates";
 import { formatDuration, formatKm } from "@/lib/format";
 import { WEEK_THEMES } from "@/lib/plan-data";
-import type { PlanDay, Profile } from "@/lib/types";
+import type { PlanDay, Profile, StoredCheck } from "@/lib/types";
 
 type PlanResponse = {
   today: string;
@@ -17,6 +18,7 @@ type PlanResponse = {
   raceDate: string;
   profile: Profile;
   weeks: { week: number; start: string; end: string; days: PlanDay[] }[];
+  checks?: StoredCheck[];
 };
 
 export default function PlanPage() {
@@ -84,6 +86,9 @@ export default function PlanPage() {
           {formatShortDate(selected.start)} – {formatShortDate(selected.end)} · {km.toFixed(1)} km {week === 0 ? "logged" : "planned"}
         </p>
       </div>
+      {(data.checks ?? []).some((c) => c.suggestion && c.suggestionState === "open") ? (
+        <PlanCheckCard checks={(data.checks ?? []).filter((c) => c.suggestion && c.suggestionState === "open")} onChanged={load} />
+      ) : null}
       <ul className="grid gap-2">
         {selected.days.map((day) => {
           const isToday = day.date === data.today;
@@ -107,6 +112,7 @@ export default function PlanPage() {
                   {day.km != null ? formatKm(day.km) : day.durationMin ? formatDuration(day.durationMin) : "No load"}
                   {day.targetHr ? ` · ${day.targetHr}` : ""}
                 </p>
+                <PlanCheckLines checks={(data.checks ?? []).filter((c) => c.date === day.date)} />
               </button>
             </li>
           );

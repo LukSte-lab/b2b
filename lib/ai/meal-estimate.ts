@@ -7,6 +7,12 @@ export const VISION_MODELS = [
   "@cf/meta/llama-3.2-11b-vision-instruct",
 ] as const;
 
+/** Text-only estimates (no photo). Scout first, then a plain text Llama. */
+export const TEXT_MODELS = [
+  "@cf/meta/llama-4-scout-17b-16e-instruct",
+  "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+] as const;
+
 export type AiBinding = { run(model: string, input: Record<string, unknown>): Promise<unknown> };
 
 const amount = (max: number) => z.coerce.number().finite().min(0).max(max).transform((n) => Math.round(n * 10) / 10);
@@ -45,7 +51,19 @@ export function fastingNote(date: string): string {
   return "Today is not a fast day.";
 }
 
-export function buildPrompt(input: { description: string; mealType: string; date: string }): { system: string; user: string } {
+export function buildPrompt(input: { description: string; mealType: string; date: string; textOnly?: boolean }): { system: string; user: string } {
+  if (input.textOnly) {
+    const system = [
+      "You are a careful sports dietitian estimating the nutrition of one meal from the person's written description.",
+      "The person lives in Dubai (UAE), so expect Middle Eastern, Balkan and international home cooking and restaurant portions.",
+      fastingNote(input.date),
+      "Use the amounts the person gives (grams, pieces, glasses, spoons). When an amount is missing, assume a typical single serving and say so in notes. Count cooking oil, tahini, nut butter, dressings, bread and drinks such as wine or prosecco. Do not undercount fat or alcohol.",
+      'Reply with ONE JSON object and nothing else: {"title": string, "items": [{"name": string, "portion": string, "kcal": number, "proteinG": number, "carbsG": number, "fatG": number}], "totals": {"kcal": number, "proteinG": number, "carbsG": number, "fatG": number}, "confidence": "high"|"medium"|"low", "notes": string}.',
+      "totals must equal the sum of items. Numbers only, no units. confidence is low when portions are not given. notes is one short sentence on the biggest assumption.",
+    ].join("\n");
+    const user = [`Meal type: ${input.mealType}.`, `Description of the meal: ${input.description.trim()}`, "Return the JSON now."].join("\n");
+    return { system, user };
+  }
   const system = [
     "You are a careful sports dietitian estimating the nutrition of one meal from a photo.",
     "The person lives in Dubai (UAE), so expect Middle Eastern, Balkan and international home cooking and restaurant portions.",
@@ -146,6 +164,34 @@ export async function estimateMeal(
       } catch (error) {
         lastError = error instanceof Error ? error.message : "AI request failed.";
       }
+    }
+  }
+  throw new EstimateError(lastError);
+}
+
+export async function estimateMealFromText(
+  ai: AiBinding,
+  input: { description: string; mealType: string; date: string },
+): Promise<MealEstimate & { model: string }> {
+  const { system, user } = buildPrompt({ ...input, textOnly: true });
+  let lastError = "The AI did not answer.";
+  for (const model of TEXT_MODELS) {
+    try {
+      const reply = replyText(
+        await ai.run(model, {
+          messages: [
+            { role: "system", content: system },
+            { role: "user", content: user },
+          ],
+          max_tokens: 700,
+          temperature: 0.2,
+        }),
+      );
+      const estimate = parseEstimate(reply);
+      if (estimate) return { ...estimate, model };
+      lastError = "The AI answered, but not in a usable format. Try adding amounts.";
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : "AI request failed.";
     }
   }
   throw new EstimateError(lastError);

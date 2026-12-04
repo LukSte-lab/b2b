@@ -3,13 +3,15 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { GarminSync } from "@/components/garmin-sync";
+import { LyftaSync } from "@/components/lyfta-sync";
 import { Button } from "@/components/ui/button";
 import { MacroCard } from "@/components/macros";
 import { PlanSheet } from "@/components/plan-sheet";
+import { PlanCheckCard } from "@/components/plan-check";
 import { ErrorBlock, LoadingBlock } from "@/components/states";
 import { api, readCache, saveCache } from "@/lib/client";
 import { addDays, formatDayMonth, formatShortDate } from "@/lib/dates";
-import { DAY_TYPE_LABELS, type DailyLog, type FoodLog, type PlanDay, type PlanStatus, type Profile } from "@/lib/types";
+import { DAY_TYPE_LABELS, type StoredCheck, type DailyLog, type FoodLog, type PlanDay, type PlanStatus, type Profile } from "@/lib/types";
 import type { Activity } from "@/lib/types";
 import { formatDuration, formatKm } from "@/lib/format";
 
@@ -23,6 +25,7 @@ type TodayResponse = {
   foods: FoodLog[];
   activities: Activity[];
   daily: DailyLog | null;
+  checks?: StoredCheck[];
 };
 
 export default function TodayPage() {
@@ -107,7 +110,10 @@ export default function TodayPage() {
         {offline ? <p className="mt-1 text-sm text-hr">Offline. Showing the saved plan.</p> : null}
       </header>
 
-      <GarminSync prominent onSynced={() => load(date)} />
+      <div className="grid grid-cols-2 items-start gap-3">
+        <GarminSync prominent onSynced={() => load(date)} />
+        <LyftaSync prominent onSynced={() => load(date)} />
+      </div>
 
       <div className="flex items-center justify-between">
         <Button variant="outline" onClick={() => load(addDays(date, -1))}>
@@ -154,6 +160,8 @@ export default function TodayPage() {
           Edit or swap this session
         </button>
       </article>
+
+      <PlanCheckCard checks={data.checks ?? []} onChanged={() => load(date)} />
 
       <MacroCard plan={plan} logged={data.logged} />
       <p className="text-sm text-muted-foreground">
