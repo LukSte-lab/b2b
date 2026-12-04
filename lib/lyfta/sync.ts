@@ -5,6 +5,7 @@ import type { LyftaExercise, LyftaWorkout } from "../plan-check";
 
 const LYFTA_BASE = "https://my.lyfta.app";
 const PLAN_START = "2026-11-30";
+const LYFTA_START = "2026-11-22";
 
 export type LyftaStatus = {
   configured: boolean;
@@ -28,9 +29,15 @@ export function dubaiDateOf(utcIso: string): string {
   return new Date(t + 4 * 3600_000).toISOString().slice(0, 10);
 }
 
-type RawSet = { weight?: unknown; reps?: unknown; is_completed?: unknown };
+type RawSet = { weight?: unknown; reps?: unknown; duration?: unknown; is_completed?: unknown };
 type RawExercise = { excercise_name?: unknown; exercise_name?: unknown; sets?: RawSet[] };
 type RawWorkout = { id?: unknown; title?: unknown; workout_perform_date?: unknown; total_volume?: unknown; exercises?: RawExercise[] };
+
+/** Older Lyfta workouts often have is_completed=false even when weight and reps were logged. */
+function setLogged(s: RawSet): boolean {
+  if (s.is_completed === true) return true;
+  return num(s.weight) != null || num(s.reps) != null || Boolean(s.duration && String(s.duration).trim());
+}
 
 export function parseLyftaWorkouts(payload: unknown): { workouts: LyftaWorkout[]; totalPages: number } {
   const root = (payload ?? {}) as { workouts?: RawWorkout[]; data?: RawWorkout[]; total_pages?: unknown };
@@ -42,7 +49,7 @@ export function parseLyftaWorkouts(payload: unknown): { workouts: LyftaWorkout[]
     let sets = 0;
     for (const ex of raw.exercises ?? []) {
       const name = String(ex.excercise_name ?? ex.exercise_name ?? "Exercise").trim() || "Exercise";
-      const done = (ex.sets ?? []).filter((s) => s.is_completed !== false);
+      const done = (ex.sets ?? []).filter(setLogged);
       let best: RawSet | null = null;
       for (const s of done) if (!best || (num(s.weight) ?? 0) >= (num(best.weight) ?? 0)) best = s;
       sets += done.length;
@@ -127,14 +134,13 @@ async function fetchPage(key: string, from: string, to: string, page: number): P
   return res.json();
 }
 
-/** Pull Lyfta workouts from the plan start (or the last 14 days) through today, then check gym days. */
+/** Pull Lyfta workouts from 22 Nov through today, then check gym days. */
 export async function syncLyfta(db: DB, today = dubaiToday()): Promise<LyftaStatus> {
   const key = lyftaKey();
   if (!key) return readLyftaStatus(db);
   await writeIntegrationStatus(db, "lyfta", { attempt: true });
   try {
-    const recent = addDays(today, -14);
-    const from = addDays(recent < PLAN_START ? recent : PLAN_START, -1); // UTC day before, so Dubai early mornings are included
+    const from = addDays(LYFTA_START, -1); // UTC day before 22 Nov, so Dubai early mornings are included
     const to = addDays(today, 1);
     const all: LyftaWorkout[] = [];
     for (let page = 1; page <= 10; page += 1) {

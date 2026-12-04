@@ -196,13 +196,13 @@ export function checkGarmin(
 }
 
 const GROUPS: Record<string, RegExp> = {
-  shoulders: /shoulder|delt|lateral raise|overhead press|military|arnold/,
+  shoulders: /shoulder|delt|lateral raise|overhead press|military|arnold|face pull|front raise|ramena|\brame\b/,
   biceps: /bicep|curl/,
   triceps: /tricep|pushdown|skull|dip/,
-  chest: /chest|bench|pec|fly|push[- ]?up/,
-  back: /\bback\b|row|pull[- ]?up|pulldown|lat /,
-  legs: /squat|lunge|leg|calf|deadlift|hip thrust|glute/,
-  core: /core|\bab|plank|crunch|pallof/,
+  chest: /chest|bench|pec|fly|push[- ]?up|grudi|prsa/,
+  back: /\bback\b|row|pull[- ]?up|pulldown|lat |ledja|leđa/,
+  legs: /squat|lunge|leg|calf|deadlift|hip thrust|glute|\bnoge\b/,
+  core: /core|\bab|plank|crunch|pallof|dead bug|trbusnjaci|trbuh/,
 };
 
 export function plannedGroups(day: PlanDay): string[] {
