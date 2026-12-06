@@ -29,7 +29,7 @@ const CHEST = `Legs first, then the press. Leave 2 reps in reserve. About 50 min
 9. Plank — 3×40 s
 10. Calf raise — 3×12
 
-Stop a set if a leg gets sloppy. Sunday's run matters more than the last rep.`;
+Stop a set if a leg gets sloppy. Monday's run matters more than the last rep.`;
 
 const BACK = `Legs first, then the pull. Leave 2 reps in reserve. About 50 minutes.
 
@@ -161,7 +161,7 @@ export const WEEK_THEMES = [
   "Settle the week",
   "Add a little",
   "First threshold",
-  "Longer Sunday",
+  "Longer Monday",
   "Peak volume",
   "Race pace",
   "Taper",
@@ -170,8 +170,9 @@ export const WEEK_THEMES = [
 
 export const WEEK_DRAFTS: DayDraft[][] = [
   [
-    rest(
-      "Full rest. A walk after dinner is fine. No gym and no jog to keep a streak. Sleep is the session.",
+    longRun(
+      12,
+      "First long run. Keep the whole thing under 148 bpm, including the last two kilometres. Practice the date-and-honey rhythm even though you may only need one feed.",
     ),
     easy(
       6,
@@ -187,13 +188,15 @@ export const WEEK_DRAFTS: DayDraft[][] = [
       70,
       "Easy spin, heart rate under 148. Dubai morning, done before the heat. Stay seated on any rise. Nose breathing is a good sign you are in the right place.",
     ),
-    longRun(
-      12,
-      "First long run. Keep the whole thing under 148 bpm, including the last two kilometres. Practice the date-and-honey rhythm even though you may only need one feed.",
+    rest(
+      "Full rest. A walk after dinner is fine. No gym and no jog to keep a streak. Sleep is the session.",
     ),
   ],
   [
-    rest("Full rest. If Monday feels rusty, that is the point of the day. Walk if you want air, then stop."),
+    longRun(
+      13,
+      "Build one kilometre on last Monday. Heart rate under 148. Take the first feed by 40 minutes even if you feel fine — the habit is the point.",
+    ),
     easy(
       7,
       "One kilometre more than last Tuesday, same heart-rate cap. Start slower than you think. The pace should feel like you could talk in full sentences.",
@@ -208,13 +211,13 @@ export const WEEK_DRAFTS: DayDraft[][] = [
       75,
       "Five minutes longer than last week. Still easy, still under 148. This is time on the bike, not a workout.",
     ),
-    longRun(
-      13,
-      "Build one kilometre on last Sunday. Heart rate under 148. Take the first feed by 40 minutes even if you feel fine — the habit is the point.",
-    ),
+    rest("Full rest. If Sunday feels rusty, that is the point of the day. Walk if you want air, then stop."),
   ],
   [
-    rest("Full rest. Threshold is on Thursday. Arrive at it with a quiet Monday."),
+    longRun(
+      14,
+      "Easy long run, under 148. Fuel on the clock, not by feel. If a kilometre feels sharp, walk it and continue — do not turn this into a tempo.",
+    ),
     easy(
       8,
       "Longest easy run so far. Stay under 148 the whole way. If the sun is already up and HR drifts, shorten the stride before you slow the watch by walking.",
@@ -233,13 +236,13 @@ export const WEEK_DRAFTS: DayDraft[][] = [
     },
     gym("back"),
     ride(80, "Easy 80 minutes, heart rate under 148. No town-line sprints on the way home."),
-    longRun(
-      14,
-      "Easy long run, under 148. Fuel on the clock, not by feel. If a kilometre feels sharp, walk it and continue — do not turn this into a tempo.",
-    ),
+    rest("Full rest. Threshold is on Thursday. Arrive at it with a quiet Sunday."),
   ],
   [
-    rest("Full rest. The week holds a longer Sunday and Christmas morning gym. Protect the sleep."),
+    longRun(
+      16,
+      "Longest run of the month. Under 148 bpm. Dates and honey with salt every 30–35 minutes, starting before you feel like you need it. Walk the drink if you have to swallow.",
+    ),
     easy(8, "Same easy 8 km as last Tuesday. Boring is correct. Heart rate under 148."),
     gym("chest"),
     {
@@ -258,15 +261,15 @@ export const WEEK_DRAFTS: DayDraft[][] = [
       "Christmas morning. Same session if the gym is open. If it is shut, do the rows and hinges at home with a band or a backpack and keep the leg sets.",
     ),
     ride(85, "Easy 85 minutes. Heart rate under 148. Boxing Day spin, not a race against traffic."),
-    longRun(
-      16,
-      "Longest run of the month. Under 148 bpm. Dates and honey with salt every 30–35 minutes, starting before you feel like you need it. Walk the drink if you have to swallow.",
-    ),
+    rest("Full rest. The week holds a longer Monday and Christmas morning gym. Protect the sleep."),
   ],
   [
-    rest("Full rest between Christmas and the biggest Sunday of the block."),
-    easy(8, "Easy 8 km, under 148. Nothing clever. The week spends its money on Thursday and Sunday."),
-    gym("chest", "Leg sets stay in the plan, but leave 3 reps in reserve. Sunday is 18 km."),
+    longRun(
+      18,
+      "The longest run of the block. Heart rate under 148 from the first step. Full race fuel: dates and honey with salt. If you fade, you fade easy — do not chase the last kilometre. Finish able to walk the stairs.",
+    ),
+    easy(8, "Easy 8 km, under 148. Nothing clever. The week spends its money on Thursday and Monday."),
+    gym("chest", "Leg sets stay in the plan, but leave 3 reps in reserve. Monday is 18 km."),
     {
       sessionType: "threshold",
       title: "Threshold · 3 × 8 min",
@@ -281,15 +284,23 @@ export const WEEK_DRAFTS: DayDraft[][] = [
     gym("back", "New Year's morning. Same session, home for breakfast. No extra sets because the calendar turned."),
     ride(
       70,
-      "Shorter than last week on purpose. Easy, under 148, and done. Sunday is the longest run of the plan.",
+      "Shorter than last week on purpose. Easy, under 148, and done. Monday is the longest run of the plan.",
     ),
-    longRun(
-      18,
-      "The longest run of the block. Heart rate under 148 from the first step. Full race fuel: dates and honey with salt. If you fade, you fade easy — do not chase the last kilometre. Finish able to walk the stairs.",
-    ),
+    rest("Full rest between Christmas and the biggest Monday of the block."),
   ],
   [
-    rest("Full rest. The quality this week is pace, not more kilometres."),
+    {
+      sessionType: "rehearsal",
+      title: "Rehearsal long run · 16 km",
+      detail:
+        "Start at 06:30, the race clock. Wear the kit you will race in. Fuel with dates and honey plus salt, no gels. Run easy under 148, and if the legs are honest from 10 km, run the last 6 km at 6:50–6:55. If they are heavy, stay easy. A rehearsal that finishes healthy beats one that impresses nobody.",
+      km: 16,
+      targetHr: "< 148 bpm, last 6 km at 6:50–6:55 if honest",
+      durationMin: 125,
+      startTime: "06:30",
+      dayType: "long",
+      fuelling: FUEL.long,
+    },
     easy(6, "Short easy run, under 148. Shake yesterday's 18 km out. Stop if anything is sharp rather than heavy."),
     gym("chest", "Maintenance. Two or three sets is enough. Do not add a finisher."),
     {
@@ -305,29 +316,9 @@ export const WEEK_DRAFTS: DayDraft[][] = [
     },
     gym("back", "Light pulls. Leave the legs alone if Thursday's pace is still in them."),
     ride(60, "Very easy 60 minutes, under 148. This ride exists so Saturday still has a shape. It does not exist to tire you."),
-    {
-      sessionType: "rehearsal",
-      title: "Rehearsal long run · 16 km",
-      detail:
-        "Start at 06:30, the race clock. Wear the kit you will race in. Fuel with dates and honey plus salt, no gels. Run easy under 148, and if the legs are honest from 10 km, run the last 6 km at 6:50–6:55. If they are heavy, stay easy. A rehearsal that finishes healthy beats one that impresses nobody.",
-      km: 16,
-      targetHr: "< 148 bpm, last 6 km at 6:50–6:55 if honest",
-      durationMin: 125,
-      startTime: "06:30",
-      dayType: "long",
-      fuelling: FUEL.long,
-    },
+    rest("Full rest. The quality this week is pace, not more kilometres."),
   ],
   [
-    rest("Taper starts. Full rest. The fitness is already there. Do not add a secret run."),
-    easy(6, "Easy 6 km, under 148. Legs should feel a little lighter than last week. If they don't, that is information, not a reason to push."),
-    gym("chest-taper"),
-    easy(
-      5,
-      "Easy 5 km under 148, then 4 × 1 min at goal pace (6:50–6:55) with a full easy jog back. The minutes should click, not strain.",
-    ),
-    gym("back-taper"),
-    ride(45, "Spin 45 minutes, very easy, under 148. Stretch after. No hills for the sake of them."),
     {
       sessionType: "rehearsal",
       title: "Routine rehearsal · 10 km",
@@ -340,6 +331,15 @@ export const WEEK_DRAFTS: DayDraft[][] = [
       dayType: "train",
       fuelling: FUEL.rehearsalShort,
     },
+    easy(6, "Easy 6 km, under 148. Legs should feel a little lighter than last week. If they don't, that is information, not a reason to push."),
+    gym("chest-taper"),
+    easy(
+      5,
+      "Easy 5 km under 148, then 4 × 1 min at goal pace (6:50–6:55) with a full easy jog back. The minutes should click, not strain.",
+    ),
+    gym("back-taper"),
+    ride(45, "Spin 45 minutes, very easy, under 148. Stretch after. No hills for the sake of them."),
+    rest("Taper starts. Full rest. The fitness is already there. Do not add a secret run."),
   ],
   [
     rest("Race week. Full rest. The work is done."),

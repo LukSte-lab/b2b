@@ -13,7 +13,7 @@ describe("plan", () => {
     expect(days).toHaveLength(56);
     expect(days[0].date).toBe("2026-11-30");
     expect(days[0].weekday).toBe("Monday");
-    expect(days[0].sessionType).toBe("rest");
+    expect(days[0].sessionType).toBe("long_run");
     expect(days.at(-1)?.date).toBe("2027-01-24");
     expect(days.at(-1)?.sessionType).toBe("race");
     expect(days.at(-1)?.km).toBe(21.1);
@@ -22,10 +22,18 @@ describe("plan", () => {
     expect(weekdayName("2027-01-24")).toBe("Sunday");
   });
 
-  it("keeps Monday as rest and Saturday 23 Jan off the bike", () => {
+  it("keeps Sunday as rest, race week Monday easy/rest, and Saturday 23 Jan off the bike", () => {
+    const sundays = days.filter((day) => day.weekday === "Sunday");
+    expect(sundays).toHaveLength(8);
+    expect(sundays.filter((day) => day.date !== "2027-01-24").every((day) => day.sessionType === "rest")).toBe(true);
+    expect(days.find((day) => day.date === "2027-01-24")?.sessionType).toBe("race");
     const mondays = days.filter((day) => day.weekday === "Monday");
     expect(mondays).toHaveLength(8);
-    expect(mondays.every((day) => day.sessionType === "rest")).toBe(true);
+    expect(mondays.at(-1)?.date).toBe("2027-01-18");
+    expect(mondays.at(-1)?.sessionType).toBe("rest");
+    expect(
+      mondays.slice(0, 7).every((day) => day.sessionType === "long_run" || day.sessionType === "rehearsal"),
+    ).toBe(true);
     const raceEve = days.find((day) => day.date === "2027-01-23");
     expect(raceEve?.sessionType).toBe("rest");
     expect(raceEve?.dayType).toBe("load");
@@ -52,14 +60,14 @@ describe("plan", () => {
     expect(macrosFor("long")).toMatchObject({ kcal: 2600, carbsMin: 340, carbsMax: 360, proteinG: 160, fatG: 62 });
     expect(macrosFor("load")).toMatchObject({ kcal: 3000, carbsMin: 470, carbsMax: 560, proteinG: 140, fatG: 42 });
     expect(fatGrams(2050, 190, 160)).toBe(72);
-    const long = days.find((day) => day.date === "2026-12-06");
+    const long = days.find((day) => day.date === "2026-11-30");
     expect(long?.kcal).toBe(2600);
-    expect(days.find((day) => day.date === "2026-11-30")?.kcal).toBe(2050);
+    expect(days.find((day) => day.date === "2026-12-06")?.kcal).toBe(2050);
   });
 
   it("counts a past rest day and ignores a future day", () => {
-    const report = adherence(days, "2026-12-02");
-    expect(report).toEqual({ hit: 1, total: 3, pct: 33 });
+    const report = adherence(days, "2026-12-07");
+    expect(report).toEqual({ hit: 1, total: 8, pct: 13 });
   });
 
   it("adds only run kilometres to the week", () => {

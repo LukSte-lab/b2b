@@ -139,7 +139,7 @@ Activity `kind` is `run`, `gym`, `ride`, `hike`, or `other`. Meal `mealType` is 
 
 ## The week
 
-Monday rest. Tuesday easy run. Wednesday gym, chest and triceps plus a leg and core block. Thursday easy, threshold, or goal pace. Friday gym, back and biceps plus legs and core. Saturday easy ride. Sunday long run. Sessions at 06:00. The two rehearsals, the shakeout, and the race start at 06:30.
+Sunday rest. Monday long run. Tuesday easy, threshold, or goal pace. Wednesday gym, chest and triceps plus a leg and core block. Thursday easy, threshold, or goal pace. Friday gym, back and biceps plus legs and core. Saturday easy ride. Sessions at 06:00. The two rehearsals, the shakeout, and the race start at 06:30. Race-week Monday is rest, not a long run; the race stays Sunday 24 January.
 
 Easy heart rate stays under 148. Threshold reps are 165–169. Race pace is 6:50–6:55/km, held under 169 until the last 3 km.
 
@@ -220,7 +220,7 @@ Point that at a host only if the host gives the container a persistent disk at `
 npm test
 ```
 
-Vitest covers the macro maths, the 56-day plan (dates, Monday rest, race morning, weekly kilometres), Dubai’s calendar date, adherence, the SQLite seed, food totals, swapping a day, and an idempotent sheet import.
+Vitest covers the macro maths, the 56-day plan (dates, Sunday rest, Monday long run, race morning, weekly kilometres), Dubai’s calendar date, adherence, the SQLite seed, food totals, swapping a day, and an idempotent sheet import.
 
 ## Native iOS, later
 
