@@ -10,7 +10,8 @@
  *    so hand-written entries are never overwritten. S (Done vs plan) is written when empty or when it was
  *    written by the app before. T (Coach note) gets the app's plan-check line appended under any existing note.
  *    Columns B, U, V, W are formulas and are never touched.
- *  - Food Log: appends meals that are not already there (same date + time + meal).
+ *  - Food Log: appends new meals; if the same date + time + meal already exists, updates
+ *    foods, kcal, protein, carbs, fat, confidence and note on that row.
  */
 
 var TRACKER_SHEET = 'Daily Tracker';
@@ -26,8 +27,8 @@ function doPost(e) {
     if (!expected || body.secret !== expected) return json({ ok: false, error: 'Bad secret' });
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var trackerUpdated = updateTracker(ss.getSheetByName(TRACKER_SHEET), body.tracker || []);
-    var foodAdded = appendFood(ss.getSheetByName(FOOD_SHEET), body.food || []);
-    return json({ ok: true, trackerUpdated: trackerUpdated, foodAdded: foodAdded });
+    var food = upsertFood(ss.getSheetByName(FOOD_SHEET), body.food || []);
+    return json({ ok: true, trackerUpdated: trackerUpdated, foodAdded: food.added, foodUpdated: food.updated });
   } catch (err) {
     return json({ ok: false, error: String(err && err.message ? err.message : err) });
   } finally {
@@ -137,25 +138,35 @@ function updateTracker(sheet, rows) {
   return updated;
 }
 
-function appendFood(sheet, rows) {
-  if (!sheet || !rows.length) return 0;
+function upsertFood(sheet, rows) {
+  if (!sheet || !rows.length) return { added: 0, updated: 0 };
   var zone = sheet.getParent().getSpreadsheetTimeZone();
   var last = sheet.getLastRow();
-  var seen = {};
+  var rowOf = {};
   if (last >= 2) {
-    var values = sheet.getRange(2, 1, last - 1, 3).getValues();
-    values.forEach(function (v) {
-      seen[isoOf(v[0], zone) + '|' + timeOf(v[1], zone) + '|' + String(v[2] || '').trim().toLowerCase()] = true;
+    var values = sheet.getRange(2, 1, last - 1, 10).getValues();
+    values.forEach(function (v, i) {
+      var key = isoOf(v[0], zone) + '|' + timeOf(v[1], zone) + '|' + String(v[2] || '').trim().toLowerCase();
+      if (!(key in rowOf)) rowOf[key] = i + 2;
     });
   }
   var add = [];
+  var updated = 0;
   rows.forEach(function (f) {
     var key = f.date + '|' + String(f.time || '').slice(0, 5) + '|' + String(f.meal || '').trim().toLowerCase();
-    if (seen[key]) return;
-    seen[key] = true;
-    add.push([dateValue(f.date), timeValue(f.time), f.meal, f.foods, f.kcal, f.proteinG, f.carbsG, f.fatG, f.confidence, f.note || '']);
+    var foodsToNote = [f.foods, f.kcal, f.proteinG, f.carbsG, f.fatG, f.confidence, f.note || ''];
+    if (rowOf[key]) {
+      sheet.getRange(rowOf[key], 4, 1, 7).setValues([foodsToNote]);
+      updated++;
+      return;
+    }
+    rowOf[key] = -1;
+    add.push([dateValue(f.date), timeValue(f.time), f.meal].concat(foodsToNote));
   });
-  if (!add.length) return 0;
-  sheet.getRange(sheet.getLastRow() + 1, 1, add.length, 10).setValues(add);
-  return add.length;
+  var added = 0;
+  if (add.length) {
+    sheet.getRange(sheet.getLastRow() + 1, 1, add.length, 10).setValues(add);
+    added = add.length;
+  }
+  return { added: added, updated: updated };
 }

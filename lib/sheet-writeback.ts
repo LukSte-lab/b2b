@@ -141,7 +141,7 @@ export async function pushToSheet(db: DB) {
       redirect: "follow",
     });
     const text = await res.text();
-    let json: { ok?: boolean; error?: string; trackerUpdated?: number; foodAdded?: number } = {};
+    let json: { ok?: boolean; error?: string; trackerUpdated?: number; foodAdded?: number; foodUpdated?: number } = {};
     try {
       json = JSON.parse(text);
     } catch {
@@ -150,7 +150,7 @@ export async function pushToSheet(db: DB) {
     if (!res.ok || !json.ok) throw new Error(json.error || `Sheet script answered ${res.status}.`);
     await writeIntegrationStatus(db, "sheet", {
       success: true,
-      summary: `${json.trackerUpdated ?? 0} tracker rows updated, ${json.foodAdded ?? 0} meals added to Food Log`,
+      summary: `${json.trackerUpdated ?? 0} tracker rows updated, ${json.foodAdded ?? 0} meals added, ${json.foodUpdated ?? 0} meals updated in Food Log`,
     });
   } catch (error) {
     await writeIntegrationStatus(db, "sheet", { error: error instanceof Error ? error.message : "Sheet update failed." });

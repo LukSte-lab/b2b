@@ -20,4 +20,4 @@ The Worker sends it the data plus a shared secret.
 After that, the Worker pushes to the sheet automatically after each Garmin sync, each Lyfta sync and each meal you save.
 What gets written:
 - **Daily Tracker**: row found by date. Columns C–J (activity, duration, distance, pace, HR, TE, load) and K–R (recovery) are filled only when the cell is empty, so hand-written entries stay. S (Done vs plan) is filled when empty. T (Coach note) gets a "Plan check: …" line added under any existing note. Formula columns B, U, V, W are never touched.
-- **Food Log**: new meals are appended; meals already there (same date + time + meal) are skipped.
+- **Food Log**: new meals are appended. If the same date + time + meal is already there, the foods, kcal, protein, carbs, fat, confidence and note are updated in that row.

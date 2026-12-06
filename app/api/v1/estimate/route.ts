@@ -13,6 +13,10 @@ const Body = z.object({
   description: z.string().max(1500).default(""),
   mealType: z.enum(MEAL_TYPES).default("lunch"),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  items: z
+    .array(z.object({ name: z.string().trim().min(1).max(120), portion: z.string().trim().max(120).optional().default("") }))
+    .max(20)
+    .optional(),
 });
 
 async function aiBinding(): Promise<AiBinding | null> {
@@ -37,7 +41,7 @@ export async function POST(req: Request) {
   if (!ai) return NextResponse.json({ error: "Estimates run on Cloudflare only." }, { status: 503 });
   if (!body.image) {
     try {
-      return NextResponse.json(await estimateMealFromText(ai, { description: body.description, mealType: body.mealType, date: body.date }));
+      return NextResponse.json(await estimateMealFromText(ai, { description: body.description, mealType: body.mealType, date: body.date, items: body.items }));
     } catch (error) {
       if (error instanceof EstimateError) return NextResponse.json({ error: error.message }, { status: error.status });
       return NextResponse.json({ error: "Estimate failed." }, { status: 500 });
@@ -51,6 +55,7 @@ export async function POST(req: Request) {
       description: body.description,
       mealType: body.mealType,
       date: body.date,
+      items: body.items,
     });
     return NextResponse.json(result);
   } catch (error) {

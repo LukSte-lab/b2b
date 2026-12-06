@@ -51,7 +51,23 @@ export function fastingNote(date: string): string {
   return "Today is not a fast day.";
 }
 
-export function buildPrompt(input: { description: string; mealType: string; date: string; textOnly?: boolean }): { system: string; user: string } {
+function listedItemsBlock(items?: { name: string; portion: string }[]): string {
+  const named = (items ?? []).filter((item) => item.name.trim());
+  if (!named.length) return "";
+  return (
+    "The person has already listed these items and amounts — keep these amounts exactly, and estimate nutrition for each:\n" +
+    named.map((item, i) => `${i + 1}. ${item.name.trim()}${item.portion.trim() ? ` — ${item.portion.trim()}` : ""}`).join("\n")
+  );
+}
+
+export function buildPrompt(input: {
+  description: string;
+  mealType: string;
+  date: string;
+  textOnly?: boolean;
+  items?: { name: string; portion: string }[];
+}): { system: string; user: string } {
+  const listed = listedItemsBlock(input.items);
   if (input.textOnly) {
     const system = [
       "You are a careful sports dietitian estimating the nutrition of one meal from the person's written description.",
@@ -61,7 +77,12 @@ export function buildPrompt(input: { description: string; mealType: string; date
       'Reply with ONE JSON object and nothing else: {"title": string, "items": [{"name": string, "portion": string, "kcal": number, "proteinG": number, "carbsG": number, "fatG": number}], "totals": {"kcal": number, "proteinG": number, "carbsG": number, "fatG": number}, "confidence": "high"|"medium"|"low", "notes": string}.',
       "totals must equal the sum of items. Numbers only, no units. confidence is low when portions are not given. notes is one short sentence on the biggest assumption.",
     ].join("\n");
-    const user = [`Meal type: ${input.mealType}.`, `Description of the meal: ${input.description.trim()}`, "Return the JSON now."].join("\n");
+    const user = [
+      `Meal type: ${input.mealType}.`,
+      `Description of the meal: ${input.description.trim() || "(see the listed items)"}`,
+      listed,
+      "Return the JSON now.",
+    ].filter(Boolean).join("\n");
     return { system, user };
   }
   const system = [
@@ -76,8 +97,9 @@ export function buildPrompt(input: { description: string; mealType: string; date
   const user = [
     `Meal type: ${input.mealType}.`,
     input.description.trim() ? `Description from the person (overrides the photo): ${input.description.trim()}` : "No description was given; judge from the photo only.",
+    listed,
     "Return the JSON now.",
-  ].join("\n");
+  ].filter(Boolean).join("\n");
   return { system, user };
 }
 
@@ -138,7 +160,7 @@ export class EstimateError extends Error {
 
 export async function estimateMeal(
   ai: AiBinding,
-  input: { imageBase64: string; mime: string; description: string; mealType: string; date: string },
+  input: { imageBase64: string; mime: string; description: string; mealType: string; date: string; items?: { name: string; portion: string }[] },
 ): Promise<MealEstimate & { model: string }> {
   const { system, user } = buildPrompt(input);
   const dataUrl = `data:${input.mime};base64,${input.imageBase64}`;
@@ -171,7 +193,7 @@ export async function estimateMeal(
 
 export async function estimateMealFromText(
   ai: AiBinding,
-  input: { description: string; mealType: string; date: string },
+  input: { description: string; mealType: string; date: string; items?: { name: string; portion: string }[] },
 ): Promise<MealEstimate & { model: string }> {
   const { system, user } = buildPrompt({ ...input, textOnly: true });
   let lastError = "The AI did not answer.";

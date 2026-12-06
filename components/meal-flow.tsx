@@ -1,13 +1,29 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Camera, ChevronLeft, ImagePlus, Loader2, X } from "lucide-react";
+import { Camera, ChevronLeft, ImagePlus, Loader2, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/client";
 import { resizeImage } from "@/lib/image";
+import {
+  applyPortionChange,
+  applyQtyChange,
+  basisFrom,
+  itemsFromSavedMeal,
+  itemsHaveNutrition,
+  macrosForSave,
+  makeItem,
+  mergeEstimateKeepingQuantities,
+  needsAiRecalc,
+  parsePortion,
+  portionsLine,
+  sumItemTotals,
+  type MealItem,
+  type RecalcBasis,
+} from "@/lib/meal-recalc";
 import { CONFIDENCE, MEAL_LABELS, MEAL_TYPES, type Confidence, type FoodLog, type MealType } from "@/lib/types";
 
 type Item = { name: string; portion: string; kcal: number; proteinG: number; carbsG: number; fatG: number };
@@ -57,6 +73,32 @@ function defaultMealType(hour: number): MealType {
   return "snack";
 }
 
+function fallbackTotals(form: Form) {
+  return {
+    kcal: Number(form.kcal) || 0,
+    proteinG: Number(form.proteinG) || 0,
+    carbsG: Number(form.carbsG) || 0,
+    fatG: Number(form.fatG) || 0,
+  };
+}
+
+function formWithItems(form: Form, items: MealItem[], estimate?: Estimate | null): Form {
+  const totals = itemsHaveNutrition(items) ? sumItemTotals(items) : estimate ? estimate.totals : fallbackTotals(form);
+  return {
+    ...form,
+    foods: form.foods.trim() ? form.foods : (estimate?.title ?? form.foods),
+    portions: portionsLine(items) || form.portions,
+    kcal: String(totals.kcal),
+    proteinG: String(totals.proteinG),
+    carbsG: String(totals.carbsG),
+    fatG: String(totals.fatG),
+    confidence: estimate?.confidence ?? form.confidence,
+    note: estimate
+      ? form.note
+      : form.note,
+  };
+}
+
 /** Keeps the sheet exactly as tall as what the iPhone shows, so the footer rides above the keyboard. */
 function useVisualViewport(active: boolean) {
   const [box, setBox] = useState<{ top: number; height: number } | null>(null);
@@ -98,9 +140,17 @@ export function MealFlow({
   const [photo, setPhoto] = useState<{ blob: Blob; base64: string; url: string } | null>(null);
   const [existingPhotoId, setExistingPhotoId] = useState<string | null>(null);
   const [estimate, setEstimate] = useState<Estimate | null>(null);
+  const [items, setItems] = useState<MealItem[]>([]);
+  const [basis, setBasis] = useState<RecalcBasis | null>(null);
   const [busy, setBusy] = useState<"resize" | "estimate" | "save" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const itemsRef = useRef<MealItem[]>([]);
+  const formRef = useRef<Form>(BLANK);
+  const descriptionRef = useRef("");
+  itemsRef.current = items;
+  formRef.current = form;
+  descriptionRef.current = description;
 
   useEffect(() => {
     if (!open) return;
@@ -110,13 +160,16 @@ export function MealFlow({
     setDescription("");
     setPhoto(null);
     if (meal) {
+      const nextItems = itemsFromSavedMeal(meal);
       setStep("review");
       setExistingPhotoId(meal.photoId ?? null);
+      setItems(nextItems);
+      setBasis(basisFrom("", nextItems));
       setForm({
         time: meal.time,
         mealType: meal.mealType,
         foods: meal.foods,
-        portions: meal.portions ?? "",
+        portions: meal.portions ?? portionsLine(nextItems),
         kcal: String(meal.kcal),
         proteinG: String(meal.proteinG),
         carbsG: String(meal.carbsG),
@@ -128,6 +181,8 @@ export function MealFlow({
       const now = new Date();
       setStep("capture");
       setExistingPhotoId(null);
+      setItems([]);
+      setBasis(null);
       setForm({ ...BLANK, time: now.toTimeString().slice(0, 5), mealType: defaultMealType(now.getHours()) });
     }
   }, [open, meal]);
@@ -144,6 +199,26 @@ export function MealFlow({
 
   const set = useCallback(<K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => ({ ...f, [key]: value })), []);
 
+  function commitItems(next: MealItem[], extra?: Partial<Form>) {
+    setItems(next);
+    setForm((f) => {
+      const totals = itemsHaveNutrition(next) ? sumItemTotals(next) : null;
+      return {
+        ...f,
+        ...extra,
+        portions: portionsLine(next) || f.portions,
+        ...(totals
+          ? {
+              kcal: String(totals.kcal),
+              proteinG: String(totals.proteinG),
+              carbsG: String(totals.carbsG),
+              fatG: String(totals.fatG),
+            }
+          : {}),
+      };
+    });
+  }
+
   async function pick(file: File | undefined) {
     if (!file) return;
     setError(null);
@@ -159,30 +234,42 @@ export function MealFlow({
     }
   }
 
-  async function runEstimate() {
-    if (!photo && description.trim().length < 3) {
-      setError("Type what you ate first.");
-      return;
+  async function requestEstimate(currentItems: MealItem[], currentForm: Form, currentDescription: string, currentPhoto: typeof photo) {
+    const listed = currentItems.filter((item) => item.name.trim()).map((item) => ({ name: item.name.trim(), portion: item.portion.trim() }));
+    if (!currentPhoto && currentDescription.trim().length < 3 && listed.length === 0) {
+      throw new Error("Type what you ate first.");
     }
+    const result = await api<Estimate>("/api/v1/estimate", {
+      method: "POST",
+      body: JSON.stringify({
+        ...(currentPhoto ? { image: currentPhoto.base64, mime: "image/jpeg" } : {}),
+        description: currentDescription,
+        mealType: currentForm.mealType,
+        date,
+        ...(listed.length ? { items: listed } : {}),
+      }),
+    });
+    const nextItems = currentItems.some((item) => item.name.trim())
+      ? mergeEstimateKeepingQuantities(currentItems, result.items)
+      : result.items.map((item) => makeItem(item));
+    const source = currentPhoto ? "photo" : "text";
+    const aiNote = `AI ${source} estimate${result.notes ? `: ${result.notes}` : ""}`.slice(0, 300);
+    const keepNote = currentForm.note.trim() && !currentForm.note.startsWith("AI ");
+    const nextForm: Form = {
+      ...formWithItems({ ...currentForm, foods: result.title, note: keepNote ? currentForm.note : aiNote }, nextItems, result),
+    };
+    return { result, nextItems, nextForm };
+  }
+
+  async function runEstimate() {
     setError(null);
     setBusy("estimate");
     try {
-      const result = await api<Estimate>("/api/v1/estimate", {
-        method: "POST",
-        body: JSON.stringify({ ...(photo ? { image: photo.base64, mime: "image/jpeg" } : {}), description, mealType: form.mealType, date }),
-      });
+      const { result, nextItems, nextForm } = await requestEstimate(itemsRef.current, formRef.current, descriptionRef.current, photo);
       setEstimate(result);
-      setForm((f) => ({
-        ...f,
-        foods: result.title,
-        portions: result.items.map((i) => (i.portion ? `${i.name} (${i.portion})` : i.name)).join(", ").slice(0, 400),
-        kcal: String(result.totals.kcal),
-        proteinG: String(result.totals.proteinG),
-        carbsG: String(result.totals.carbsG),
-        fatG: String(result.totals.fatG),
-        confidence: result.confidence,
-        note: `AI ${photo ? "photo" : "text"} estimate${result.notes ? `: ${result.notes}` : ""}`.slice(0, 300),
-      }));
+      setItems(nextItems);
+      setForm(nextForm);
+      setBasis(basisFrom(descriptionRef.current, nextItems));
       setStep("review");
     } catch (err) {
       setError(err instanceof Error ? err.message : "The estimate failed.");
@@ -193,20 +280,45 @@ export function MealFlow({
 
   async function save() {
     setError(null);
+    let currentItems = itemsRef.current;
+    let currentForm = formRef.current;
+    const stale = needsAiRecalc(descriptionRef.current, currentItems, basis);
+    if (stale) {
+      setBusy("estimate");
+      try {
+        const { result, nextItems, nextForm } = await requestEstimate(currentItems, currentForm, descriptionRef.current, photo);
+        setEstimate(result);
+        setItems(nextItems);
+        setForm(nextForm);
+        setBasis(basisFrom(descriptionRef.current, nextItems));
+        currentItems = nextItems;
+        currentForm = nextForm;
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Recalculate the meal before saving.");
+        setBusy(null);
+        return;
+      }
+    }
+    const macros = macrosForSave(currentItems, fallbackTotals(currentForm), false);
+    if (macros.stale) {
+      setError("Recalculate the meal before saving.");
+      setBusy(null);
+      return;
+    }
     setBusy("save");
     try {
       const body = new FormData();
       body.set("date", date);
-      body.set("time", form.time);
-      body.set("mealType", form.mealType);
-      body.set("foods", form.foods);
-      body.set("portions", form.portions);
-      body.set("kcal", form.kcal || "0");
-      body.set("proteinG", form.proteinG || "0");
-      body.set("carbsG", form.carbsG || "0");
-      body.set("fatG", form.fatG || "0");
-      body.set("confidence", form.confidence);
-      body.set("note", form.note);
+      body.set("time", currentForm.time);
+      body.set("mealType", currentForm.mealType);
+      body.set("foods", currentForm.foods || portionsLine(currentItems) || "Meal");
+      body.set("portions", portionsLine(currentItems) || currentForm.portions);
+      body.set("kcal", String(macros.totals.kcal));
+      body.set("proteinG", String(macros.totals.proteinG));
+      body.set("carbsG", String(macros.totals.carbsG));
+      body.set("fatG", String(macros.totals.fatG));
+      body.set("confidence", currentForm.confidence);
+      body.set("note", currentForm.note);
       if (photo) body.set("photo", new File([photo.blob], "meal.jpg", { type: "image/jpeg" }));
       await api(meal ? `/api/v1/food/${meal.id}` : "/api/v1/food", { method: meal ? "PATCH" : "POST", body });
       await onSaved();
@@ -221,7 +333,10 @@ export function MealFlow({
   const reviewing = step === "review";
   const canBack = reviewing && !meal;
   const typing = step === "text";
-  const title = meal ? "Edit meal" : reviewing ? (estimate ? "Check the estimate" : "Meal details") : typing ? "Type the meal" : "Add meal";
+  const title = meal ? "Edit meal" : reviewing ? (estimate || items.length ? "Check the estimate" : "Meal details") : typing ? "Type the meal" : "Add meal";
+  const stale = reviewing && needsAiRecalc(description, items, basis);
+  const liveTotals = itemsHaveNutrition(items) ? sumItemTotals(items) : fallbackTotals(form);
+  const showItems = reviewing && (items.length > 0 || Boolean(estimate) || Boolean(meal));
 
   return (
     <div
@@ -353,24 +468,6 @@ export function MealFlow({
             </div>
           ) : (
             <div className="grid gap-4">
-              {estimate ? (
-                <section className="rounded-2xl bg-card p-3 ring-1 ring-border">
-                  <p className="text-xs text-muted-foreground uppercase">AI estimate · {estimate.confidence} confidence</p>
-                  <ul className="mt-2 grid gap-1.5">
-                    {estimate.items.map((item, i) => (
-                      <li key={`${item.name}-${i}`} className="flex items-start justify-between gap-3 text-sm">
-                        <span className="min-w-0 break-words">
-                          {item.name}
-                          {item.portion ? <span className="text-muted-foreground"> · {item.portion}</span> : null}
-                        </span>
-                        <span className="num shrink-0">{Math.round(item.kcal)} kcal</span>
-                      </li>
-                    ))}
-                  </ul>
-                  {estimate.notes ? <p className="mt-2 text-sm text-muted-foreground">{estimate.notes}</p> : null}
-                  <p className="mt-2 text-xs text-muted-foreground">Change anything below before you save.</p>
-                </section>
-              ) : null}
               {photo || existingPhotoId ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -380,15 +477,144 @@ export function MealFlow({
                 />
               ) : null}
               <div className="grid gap-1.5">
+                <Label htmlFor="review-desc">Description</Label>
+                <Textarea
+                  id="review-desc"
+                  rows={3}
+                  className="min-h-20 text-base"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Add or change details, then Recalculate"
+                />
+              </div>
+
+              {showItems ? (
+                <section className="grid gap-2">
+                  <p className="text-xs text-muted-foreground uppercase">
+                    {estimate ? `Items · ${estimate.confidence} confidence` : "Items"}
+                  </p>
+                  <ul className="grid gap-2">
+                    {items.map((item) => {
+                      const parsed = parsePortion(item.portion);
+                      return (
+                        <li key={item.id} className="rounded-2xl bg-card p-3 ring-1 ring-border">
+                          <div className="flex items-start gap-2">
+                            <Input
+                              aria-label="Item name"
+                              className={`${FIELD} min-w-0 flex-1`}
+                              value={item.name}
+                              placeholder="Food"
+                              onChange={(e) =>
+                                commitItems(items.map((row) => (row.id === item.id ? { ...row, name: e.target.value } : row)))
+                              }
+                            />
+                            <button
+                              type="button"
+                              aria-label={`Remove ${item.name || "item"}`}
+                              className="inline-flex size-12 shrink-0 items-center justify-center rounded-lg text-muted-foreground active:bg-muted"
+                              onClick={() => commitItems(items.filter((row) => row.id !== item.id))}
+                            >
+                              <Trash2 className="size-5" />
+                            </button>
+                          </div>
+                          <div className="mt-2 grid grid-cols-[7.5rem_1fr] gap-2">
+                            <div className="grid gap-1.5">
+                              <Label>Qty</Label>
+                              <Input
+                                aria-label={`${item.name || "Item"} quantity`}
+                                inputMode="decimal"
+                                enterKeyHint="done"
+                                className={`${FIELD} num`}
+                                value={parsed ? String(parsed.qty) : ""}
+                                placeholder="0"
+                                onChange={(e) => {
+                                  const raw = e.target.value.trim();
+                                  if (raw === "") {
+                                    commitItems(items.map((row) => (row.id === item.id ? { ...row, portion: rewriteKeepUnit(item.portion, "") } : row)));
+                                    return;
+                                  }
+                                  const qty = Number(raw);
+                                  if (!Number.isFinite(qty) || qty < 0) return;
+                                  commitItems(items.map((row) => (row.id === item.id ? applyQtyChange(row, qty).item : row)));
+                                }}
+                              />
+                            </div>
+                            <div className="grid gap-1.5">
+                              <Label>Portion</Label>
+                              <Input
+                                aria-label={`${item.name || "Item"} portion`}
+                                className={FIELD}
+                                value={item.portion}
+                                placeholder="150 g"
+                                onChange={(e) =>
+                                  commitItems(items.map((row) => (row.id === item.id ? applyPortionChange(row, e.target.value).item : row)))
+                                }
+                              />
+                            </div>
+                          </div>
+                          <p className="num mt-2 text-sm text-muted-foreground">
+                            {Math.round(item.kcal)} kcal · P {item.proteinG} · C {item.carbsG} · F {item.fatG}
+                          </p>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-12 text-base"
+                    onClick={() => commitItems([...items, makeItem({ name: "", portion: "" })])}
+                  >
+                    <Plus className="size-4" /> Add item
+                  </Button>
+                  {estimate?.notes ? <p className="text-sm text-muted-foreground">{estimate.notes}</p> : null}
+                </section>
+              ) : null}
+
+              <section className="rounded-2xl bg-blue-50 p-3 ring-1 ring-blue-200 dark:bg-blue-950/40 dark:ring-blue-900">
+                <p className="text-xs uppercase text-blue-800 dark:text-blue-300">Meal total</p>
+                <p className="num mt-1 font-heading text-3xl leading-none text-blue-900 dark:text-blue-100">
+                  {liveTotals.kcal} <span className="text-xl font-medium">kcal</span>
+                </p>
+                <p className="num mt-2 text-sm text-blue-800 dark:text-blue-300">
+                  P {liveTotals.proteinG} · C {liveTotals.carbsG} · F {liveTotals.fatG}
+                </p>
+                <p className="mt-2 text-xs text-blue-800/80 dark:text-blue-300/80">
+                  Totals update as you change quantities.
+                </p>
+              </section>
+
+              {stale ? (
+                <section className="rounded-2xl bg-blue-50 p-3 ring-1 ring-blue-200 dark:bg-blue-950/40 dark:ring-blue-900">
+                  <p className="text-sm text-blue-900 dark:text-blue-100">
+                    A name, new item, portion unit or the description changed. Recalculate to refresh the estimate. Quantity edits already update the totals.
+                  </p>
+                  <Button className="mt-3 h-12 w-full text-base" onClick={() => void runEstimate()} disabled={busy !== null}>
+                    {busy === "estimate" ? (
+                      <>
+                        <Loader2 className="size-4 animate-spin" /> Estimating…
+                      </>
+                    ) : (
+                      <>
+                        <RefreshCw className="size-4" /> Recalculate
+                      </>
+                    )}
+                  </Button>
+                </section>
+              ) : null}
+
+              <div className="grid gap-1.5">
                 <Label htmlFor="foods">What you ate</Label>
                 <Textarea id="foods" rows={3} className="min-h-20 text-base" value={form.foods} onChange={(e) => set("foods", e.target.value)} />
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <Num label="kcal" value={form.kcal} onChange={(v) => set("kcal", v)} />
-                <Num label="Protein g" value={form.proteinG} onChange={(v) => set("proteinG", v)} />
-                <Num label="Carbs g" value={form.carbsG} onChange={(v) => set("carbsG", v)} />
-                <Num label="Fat g" value={form.fatG} onChange={(v) => set("fatG", v)} />
-              </div>
+              {!showItems ? (
+                <div className="grid grid-cols-2 gap-3">
+                  <Num label="kcal" value={form.kcal} onChange={(v) => set("kcal", v)} />
+                  <Num label="Protein g" value={form.proteinG} onChange={(v) => set("proteinG", v)} />
+                  <Num label="Carbs g" value={form.carbsG} onChange={(v) => set("carbsG", v)} />
+                  <Num label="Fat g" value={form.fatG} onChange={(v) => set("fatG", v)} />
+                </div>
+              ) : null}
               <div className="grid grid-cols-2 gap-3">
                 <div className="grid gap-1.5">
                   <Label htmlFor="mt2">Meal</Label>
@@ -405,10 +631,12 @@ export function MealFlow({
                   <Input id="tm2" type="time" className={FIELD} value={form.time} onChange={(e) => set("time", e.target.value)} />
                 </div>
               </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="pt">Portions</Label>
-                <Input id="pt" className={FIELD} value={form.portions} onChange={(e) => set("portions", e.target.value)} placeholder="2 eggs, 150 g rice" />
-              </div>
+              {!showItems ? (
+                <div className="grid gap-1.5">
+                  <Label htmlFor="pt">Portions</Label>
+                  <Input id="pt" className={FIELD} value={form.portions} onChange={(e) => set("portions", e.target.value)} placeholder="2 eggs, 150 g rice" />
+                </div>
+              ) : null}
               <div className="grid gap-1.5">
                 <Label htmlFor="cf">Confidence</Label>
                 <select id="cf" className={SELECT} value={form.confidence} onChange={(e) => set("confidence", e.target.value as Confidence)}>
@@ -432,13 +660,17 @@ export function MealFlow({
             Cancel
           </Button>
           {reviewing ? (
-            <Button className="h-12 text-base" onClick={save} disabled={!form.foods.trim() || busy === "save"}>
-              {busy === "save" ? "Saving…" : "Save meal"}
+            <Button
+              className="h-12 text-base"
+              onClick={() => void save()}
+              disabled={(!form.foods.trim() && !items.some((item) => item.name.trim())) || busy === "save" || busy === "estimate"}
+            >
+              {busy === "estimate" ? "Recalculating…" : busy === "save" ? "Saving…" : stale ? "Recalculate & save" : "Save meal"}
             </Button>
           ) : (
             <Button
               className="h-12 text-base"
-              onClick={runEstimate}
+              onClick={() => void runEstimate()}
               disabled={busy !== null || (!photo && description.trim().length < 3)}
             >
               {busy === "estimate" ? (
@@ -454,6 +686,15 @@ export function MealFlow({
       </div>
     </div>
   );
+}
+
+function rewriteKeepUnit(portion: string, nextNumber: string) {
+  if (!nextNumber) {
+    const parsed = parsePortion(portion);
+    if (!parsed) return "";
+    return portion.slice(0, parsed.numberStart) + portion.slice(parsed.numberEnd).trimStart();
+  }
+  return portion;
 }
 
 function PickButton({
