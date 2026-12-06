@@ -1,15 +1,22 @@
-const CACHE = "b2b-plan-v9";
+const CACHE = "b2b-plan-v10";
 
+// Meal snapshots and the unsynced outbox live in localStorage, not Cache Storage.
+// This worker must never clear localStorage, IndexedDB, or any cache it did not create.
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
-      .then(() => self.clients.claim()),
+    (async () => {
+      const keys = await caches.keys();
+      // Only drop previous b2b-plan Cache Storage versions. Never delete other origins'
+      // caches, and never touch client-held unsynced meal data.
+      await Promise.all(
+        keys.filter((key) => key.startsWith("b2b-plan-") && key !== CACHE).map((key) => caches.delete(key)),
+      );
+      await self.clients.claim();
+    })(),
   );
 });
 
@@ -38,6 +45,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(networkFirst(event.request));
     return;
   }
+  // Food and other writes go straight to the network so a cache upgrade cannot drop a meal.
   if (url.pathname.startsWith("/api/")) return;
   event.respondWith(networkFirst(event.request));
 });

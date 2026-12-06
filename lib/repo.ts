@@ -508,7 +508,41 @@ export async function updateFood(db: DB, id: string, patch: Partial<FoodInput>):
   return (await getFood(db, id))!;
 }
 
+export async function listArchivedFood(db: DB): Promise<(FoodLog & { deletedAt: string })[]> {
+  const rows = await db.prepare("SELECT * FROM food_log_archive ORDER BY deleted_at DESC, date, time").all();
+  return rows.map((row) => {
+    const rec = row as Parameters<typeof foodFromRow>[0] & { deleted_at: string };
+    return { ...foodFromRow(rec), deletedAt: rec.deleted_at };
+  });
+}
+
 export async function deleteFood(db: DB, id: string) {
+  const current = await getFood(db, id);
+  if (!current) throw new RepoError("Meal not found", 404);
+  await db.prepare(`
+    INSERT OR REPLACE INTO food_log_archive (
+      id, date, time, meal_type, foods, portions, kcal, protein_g, carbs_g, fat_g,
+      confidence, note, photo_id, external_key, created_at, updated_at, deleted_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    current.id,
+    current.date,
+    current.time,
+    current.mealType,
+    current.foods,
+    current.portions,
+    current.kcal,
+    current.proteinG,
+    current.carbsG,
+    current.fatG,
+    current.confidence,
+    current.note,
+    current.photoId,
+    current.externalKey,
+    current.createdAt,
+    current.updatedAt,
+    nowIso(),
+  );
   const result = await db.prepare("DELETE FROM food_logs WHERE id = ?").run(id);
   if (!result.changes) throw new RepoError("Meal not found", 404);
 }

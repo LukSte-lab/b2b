@@ -15,7 +15,7 @@ npm run dev
 
 Open [http://127.0.0.1:43123](http://127.0.0.1:43123). The passcode is whatever you set as `APP_PASSCODE` in `.env.local`. Production refuses to start if `APP_PASSCODE`, `IMPORT_API_KEY`, or `SESSION_SECRET` is missing. None of those three has a production default, and the passcode and import key have no default in development either.
 
-`npm run dev` uses a SQLite file. The deployed app uses Cloudflare D1. [DEPLOY-CLOUDFLARE.md](DEPLOY-CLOUDFLARE.md) is the path from a fresh clone to `wrangler deploy`, including `wrangler dev` against local D1.
+`npm run dev` uses a SQLite file. The deployed app uses Cloudflare D1. [DEPLOY-CLOUDFLARE.md](DEPLOY-CLOUDFLARE.md) is the path from a fresh clone, including `wrangler dev` against local D1. Production publishes go through `npm run deploy`, which backs up D1 first.
 
 The database is created on first request at `data/training.db` (SQLite, WAL). It is seeded with:
 
@@ -45,6 +45,17 @@ Bottom tabs, safe areas, light by default (dark from More):
 | Progress | Weekly km planned vs run, long-run build, weight, readiness, HRV, sleep, adherence |
 
 Install on an iPhone: Safari → Share → Add to Home Screen. The manifest, apple touch icon, and `standalone` display are set. In a production build the service worker keeps the last plan, today, and benchmarks responses for offline use. The Today and Plan screens also keep a local copy, so a failed fetch still shows the saved plan.
+
+## Deploy without losing data
+
+Use `npm run deploy`, not `wrangler deploy` or `npm run cf:deploy` on their own. The safe script:
+
+1. Exports a remote D1 backup to `/workspace/b2b-backups/<timestamp>/d1.sql` and writes row counts (meals, body/weigh-ins, plan days, checks, Lyfta workouts, and the other tables) plus the latest rows to `snapshot.json`.
+2. Applies any pending D1 migrations.
+3. Builds and deploys the Worker.
+4. Reads D1 again and **fails the deploy step** if any previously existing row has vanished.
+
+Backups include photos and integration tokens. Keep `/workspace/b2b-backups` off git and never paste a dump into chat. The Fuel tab also stores a local snapshot of saved meals (in `localStorage`, not the service-worker cache). After an update, if a meal the phone already saved is missing from the server, the app posts it back. The service worker only drops old `b2b-plan-*` caches on activation; it never clears that snapshot or any unsynced outbox. Deleted meals are copied to `food_log_archive` in D1 first.
 
 ## API
 

@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/client";
+import { rememberSavedMeal } from "@/lib/food-safety";
 import { resizeImage } from "@/lib/image";
 import {
   applyPortionChange,
@@ -320,7 +321,8 @@ export function MealFlow({
       body.set("confidence", currentForm.confidence);
       body.set("note", currentForm.note);
       if (photo) body.set("photo", new File([photo.blob], "meal.jpg", { type: "image/jpeg" }));
-      await api(meal ? `/api/v1/food/${meal.id}` : "/api/v1/food", { method: meal ? "PATCH" : "POST", body });
+      const saved = await api<FoodLog>(meal ? `/api/v1/food/${meal.id}` : "/api/v1/food", { method: meal ? "PATCH" : "POST", body });
+      if (saved?.id) rememberSavedMeal(saved);
       await onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save the meal.");

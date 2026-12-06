@@ -12,6 +12,7 @@
     "cf:build": "node scripts/cf-build.mjs",
     "cf:preview": "node scripts/cf-build.mjs && wrangler dev --port 43123",
     "cf:deploy": "node scripts/cf-build.mjs && wrangler deploy",
+    "deploy": "bash scripts/safe-deploy.sh",
     "seed:sql": "tsx scripts/build-seed-sql.ts"
   },
   "dependencies": {
