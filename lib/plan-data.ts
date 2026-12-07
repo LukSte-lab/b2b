@@ -343,10 +343,17 @@ export const WEEK_DRAFTS: DayDraft[][] = [
   ],
   [
     rest("Race week. Full rest. The work is done."),
-    easy(
-      5,
-      "Easy 5 km under 148, plus 4 short strides. Legs should feel snappy, not tired. If they feel flat, drop the strides and go home.",
-    ),
+    {
+      sessionType: "goal_pace",
+      title: "Sharpener · 8 km",
+      detail:
+        "3 km easy warm-up, 3 km at goal pace (about 6:52/km, HR up to about 160), 2 km easy cool-down. Dates or honey with salt; no gels. This is a sharpener, not a test. If the legs are heavy, stay easy and skip the goal-pace kilometres.",
+      km: 8,
+      targetHr: "3 km at 6:52/km, HR up to ~160; easy otherwise",
+      durationMin: 61,
+      dayType: "train",
+      fuelling: "Dates or honey with a pinch of salt. Water. No gels.",
+    },
     gym("race"),
     {
       sessionType: "shakeout",

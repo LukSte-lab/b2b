@@ -42,7 +42,7 @@ describe("plan", () => {
 
   it("builds the agreed weekly kilometres", () => {
     const totals = weeklyKm(days, []).map((week) => week.plannedKm);
-    expect(totals).toEqual([23, 26, 29, 32, 34, 30, 21, 29.1]);
+    expect(totals).toEqual([23, 26, 29, 32, 34, 30, 21, 32.1]);
   });
 
   it("caps easy running at 148 and puts rehearsals on the race clock", () => {
